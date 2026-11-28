@@ -59,11 +59,14 @@ async function main() {
   log(`Event-Sammler startet (${quellen.map((q) => q.id).join(", ")})${trocken ? " – TROCKENLAUF, nichts wird gespeichert" : ""}`);
 
   const pool = db();
-  // Ersatz-Termin: Wenn heute Nacht schon fertig gesammelt wurde, nichts doppelt tun
+  // Ersatz-Termin: Wenn heute (seit Mitternacht Wiener Zeit) schon fertig gesammelt wurde, nichts doppelt tun.
+  // Kalendertag statt „letzte 18 Stunden“: sonst würde ein verspäteter Lauf um 10 Uhr den pünktlichen der nächsten Nacht verhindern.
+  // Läuft gerade einer, wartet GitHub (concurrency) und dieser hier sieht danach den fertigen Lauf.
   if (args.includes("--nur-falls-noetig") && !nurQuelle) {
     const { rows } = await pool.query(
       // Teil-Läufe (nur einzelne Quellen, z. B. zum Testen) zählen nicht
-      `SELECT 1 FROM sammler_laeufe WHERE beendet IS NOT NULL AND gestartet > now() - interval '18 hours'
+      `SELECT 1 FROM sammler_laeufe WHERE beendet IS NOT NULL
+         AND gestartet >= (date_trunc('day', now() AT TIME ZONE 'Europe/Vienna') AT TIME ZONE 'Europe/Vienna')
          AND NOT coalesce((bericht->>'teil')::boolean, false) LIMIT 1`,
     );
     if (rows.length) {
