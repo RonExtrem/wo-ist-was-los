@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { motion } from "motion/react";
-import { MapPin, TriangleAlert, Clock } from "lucide-react";
+import { MapPin, TriangleAlert, Clock, CalendarDays, ChevronDown } from "lucide-react";
 import type { EventKurz } from "@/lib/event-typ";
 import { LAENDER } from "@/lib/event-typ";
 import type { Ansicht } from "@/lib/client/app-zustand";
@@ -53,12 +53,64 @@ function Warnung({ event }: { event: EventKurz }) {
 
 const km = (e: EventKurz) => (e.entfernungKm != null ? `${Math.round(e.entfernungKm)} km` : null);
 
+/** „+2 weitere Termine“ – erst beim Antippen klappen die anderen Tage auf (jeder führt zu seiner eigenen Seite). */
+function WeitereTermine({ liste, schmal }: { liste: EventKurz[]; schmal?: boolean }) {
+  const [offen, setOffen] = useState(false);
+  return (
+    <div className="mt-1.5">
+      <button
+        type="button"
+        onClick={() => setOffen((o) => !o)}
+        aria-expanded={offen}
+        aria-label={liste.length === 1 ? "1 weiteren Termin anzeigen" : `${liste.length} weitere Termine anzeigen`}
+        className={`flex min-h-11 w-full items-center gap-2 rounded-2xl bg-abendsonne-zart text-left text-[0.9rem] font-semibold text-abendsonne ${schmal ? "px-2.5" : "px-3"}`}
+      >
+        <CalendarDays aria-hidden className="h-5 w-5 shrink-0" />
+        <span className="min-w-0 flex-1 whitespace-nowrap">
+          {schmal
+            ? `+${liste.length} ${liste.length === 1 ? "Termin" : "Termine"}`
+            : liste.length === 1
+              ? "+1 weiterer Termin"
+              : `+${liste.length} weitere Termine`}
+        </span>
+        <ChevronDown aria-hidden className={`h-5 w-5 shrink-0 transition-transform ${offen ? "rotate-180" : ""}`} />
+      </button>
+      {offen && (
+        <ul className="mt-1 flex flex-col gap-1">
+          {liste.map((e) => (
+            <li key={e.id}>
+              <Link
+                href={`/event/${e.id}`}
+                className={`flex min-h-11 items-center gap-2 rounded-xl bg-flaeche text-[0.9rem] ring-1 ring-linie hover:bg-see-zart ${schmal ? "px-2.5" : "px-3"}`}
+              >
+                {schmal ? (
+                  // Kachel ist schmal: nur „Mi 9. Dez“
+                  <span className="font-semibold">
+                    {kalenderblatt(e.beginn).wochentag.slice(0, 1)}
+                    {kalenderblatt(e.beginn).wochentag.slice(1).toLowerCase()} {kalenderblatt(e.beginn).tag}. {kalenderblatt(e.beginn).monat}
+                  </span>
+                ) : (
+                  <>
+                    <span className="font-semibold">{tagText(e.beginn)}</span>
+                    <span className="truncate text-gedaempft">{zeitText(e)}</span>
+                  </>
+                )}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 export function EventKarte({
   event,
   index = 0,
   zeigeTag = true,
   ansicht = "gross",
   mitBild = false,
+  weitere,
 }: {
   event: EventKurz;
   index?: number;
@@ -66,7 +118,10 @@ export function EventKarte({
   ansicht?: Ansicht;
   /** Liste mit kleinem Bild statt Kalenderblatt (Datum steht dann in der Zeile) */
   mitBild?: boolean;
+  /** Weitere Termine derselben Veranstaltung → orangener Rand und „+N weitere Termine“ */
+  weitere?: EventKurz[];
 }) {
+  const mehrere = !!weitere?.length;
   const hauptKat = event.kategorien[0] ?? "sonstiges";
   const kat = kategorieInfo(hauptKat);
   const laeuft = laeuftGerade(event);
@@ -82,10 +137,19 @@ export function EventKarte({
       transition={{ duration: 0.35, delay: Math.min(index, 8) * 0.04, ease: "easeOut" }}
       className="relative min-w-0 list-none"
     >
-      <Link href={`/event/${event.id}`} className={`group block overflow-hidden bg-flaeche shadow-karte ring-1 ring-linie transition-transform active:scale-[0.99] ${linkKlasse}`}>
-        {inhalt}
-      </Link>
-      {herz}
+      {/* Kacheln gleich hoch halten – außer wenn darunter noch „weitere Termine“ kommt */}
+      <div className={`relative ${linkKlasse.includes("h-full") && !mehrere ? "h-full" : ""}`}>
+        <Link
+          href={`/event/${event.id}`}
+          className={`group block overflow-hidden bg-flaeche shadow-karte transition-transform active:scale-[0.99] ${
+            mehrere ? "ring-2 ring-abendsonne" : "ring-1 ring-linie"
+          } ${linkKlasse}`}
+        >
+          {inhalt}
+        </Link>
+        {herz}
+      </div>
+      {mehrere && <WeitereTermine liste={weitere!} schmal={ansicht === "kacheln"} />}
     </motion.li>
   );
 

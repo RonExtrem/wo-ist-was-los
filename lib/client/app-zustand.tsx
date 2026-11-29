@@ -19,6 +19,8 @@ export interface Einstellungen {
   theme: "auto" | "hell" | "dunkel";
   /** Wie Veranstaltungen angezeigt werden: große Karten, Kacheln (2 nebeneinander) oder kompakte Liste */
   ansicht: Ansicht;
+  /** „Suchen“: gleiche Veranstaltung an mehreren Tagen als EINE Karte mit „weitere Termine“ (fehlt = an) – nur auf dem Handy */
+  termineZusammenfassen?: boolean;
   /** Push: an gemerkte Veranstaltungen erinnern (Vortag + am Tag) */
   erinnern: boolean;
   /** Beim Merken jedes Mal fragen: erinnern oder nur merken? */

@@ -15,6 +15,7 @@ import { KATEGORIEN } from "@/lib/kategorien";
 import { LAENDER, type EventKurz } from "@/lib/event-typ";
 import { REGIONEN, landVonRegion } from "@/lib/regionen";
 import { laeuftGerade, tagUeberschrift, wienTag, zeitfenster } from "@/lib/datum";
+import { termineZusammenfassen } from "@/lib/client/termine-gruppieren";
 
 const ZEITEN = [
   { id: "heute-morgen", text: "Heute & morgen" },
@@ -88,7 +89,7 @@ function Reihe({ titel, tour, children }: { titel: string; tour?: string; childr
 }
 
 export function SuchSeite() {
-  const { bereit, startpunkt, einstellungen } = useApp();
+  const { bereit, startpunkt, einstellungen, setzeEinstellungen } = useApp();
   const params = useSearchParams();
   const router = useRouter();
   const pfad = usePathname();
@@ -171,21 +172,35 @@ export function SuchSeite() {
   const regionUmschalten = (id: string) => setze({ region: umschalten("region", id) || null, radius: "alle" });
   const ganzesLand = (l: string) => setze({ region: region.filter((r) => landVonRegion(r) !== l).join(",") || null });
 
+  // Gleiche Veranstaltung an mehreren Tagen → eine Karte mit „+N weitere Termine“ (abschaltbar)
+  const zusammenfassen = einstellungen.termineZusammenfassen !== false;
+  const { liste: sichtbar, weitere } = useMemo(() => {
+    if (!events) return { liste: [] as EventKurz[], weitere: new Map<string, EventKurz[]>() };
+    // nach Datum zusammenfassen, damit immer der nächste Termin vorne steht
+    if (!zusammenfassen) return { liste: events, weitere: new Map<string, EventKurz[]>() };
+    const nachDatum = [...events].sort((a, b) => a.beginn.localeCompare(b.beginn));
+    const { liste, weitere } = termineZusammenfassen(nachDatum);
+    const behalten = new Set(liste.map((e) => e.id));
+    // Reihenfolge der Serverliste beibehalten (bei „Nächste zuerst“ = Entfernung)
+    return { liste: events.filter((e) => behalten.has(e.id)), weitere };
+  }, [events, zusammenfassen]);
+
   // Nach Tagen gruppieren; laufende mehrtägige Events kommen oben in „Läuft gerade“.
-  // Bei „Nächste zuerst“ stattdessen nach Entfernung (Liste kommt schon sortiert vom Server).
+  // Bei „Nächste zuerst“ stattdessen nach Entfernung – innerhalb eines Abschnitts aber nach Datum (Michis Wunsch).
   const gruppen = useMemo(() => {
     if (!events) return [];
     if (sort === "naehe") {
       const abschnitte = ABSTAENDE.map((a) => ({ titel: a.titel, events: [] as EventKurz[] }));
-      for (const e of events) {
+      for (const e of sichtbar) {
         const km = e.entfernungKm ?? Infinity;
         abschnitte[ABSTAENDE.findIndex((a) => km <= a.bis)].events.push(e);
       }
+      for (const a of abschnitte) a.events.sort((x, y) => x.beginn.localeCompare(y.beginn));
       return abschnitte.filter((a) => a.events.length);
     }
     const laufend: EventKurz[] = [];
     const nachTag = new Map<string, EventKurz[]>();
-    for (const e of events) {
+    for (const e of sichtbar) {
       if (laeuftGerade(e)) laufend.push(e);
       else {
         const t = wienTag(new Date(e.beginn));
@@ -195,7 +210,7 @@ export function SuchSeite() {
     const g = [...nachTag.entries()].map(([tag, liste]) => ({ titel: tagUeberschrift(tag), events: liste }));
     if (laufend.length) g.unshift({ titel: "Läuft gerade", events: laufend });
     return g;
-  }, [events, sort]);
+  }, [events, sichtbar, sort]);
 
   const filterAnzahl = kat.length + land.length + region.length + (gratis ? 1 : 0);
 
@@ -376,6 +391,28 @@ export function SuchSeite() {
               ))}
             </div>
             <AnsichtWahl className="w-full" />
+            {/* Schalter: wiederkehrende Termine (z. B. jeden Freitag Markt) als eine Karte zeigen */}
+            <button
+              type="button"
+              role="switch"
+              aria-checked={zusammenfassen}
+              onClick={() => setzeEinstellungen({ termineZusammenfassen: !zusammenfassen })}
+              className="flex min-h-12 w-full items-center gap-3 rounded-2xl bg-flaeche-2 px-4 text-left ring-1 ring-linie"
+            >
+              <CalendarDays className="h-5 w-5 shrink-0 text-abendsonne" />
+              <span className="min-w-0 flex-1 text-[0.95rem] font-semibold">
+                Mehrere Termine zusammenfassen
+                <span className="block text-[0.85rem] font-normal text-gedaempft">
+                  {zusammenfassen ? `${weitere.size ? `${weitere.size}× mit „weitere Termine“` : "Gleiche Veranstaltung nur einmal"}` : "Jeder Termin einzeln"}
+                </span>
+              </span>
+              <span
+                aria-hidden
+                className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${zusammenfassen ? "bg-see" : "bg-linie"}`}
+              >
+                <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ${zusammenfassen ? "left-6" : "left-1"}`} />
+              </span>
+            </button>
           </div>
         )}
         {events?.length === 0 && !laedt && (
@@ -388,7 +425,7 @@ export function SuchSeite() {
           <section key={g.titel} className="mt-6">
             <h2 className="sticky top-[calc(env(safe-area-inset-top)+5.25rem)] z-10 -mx-5 bg-background/95 px-5 py-2 font-titel text-xl backdrop-blur">{g.titel}</h2>
             <div className="mt-2">
-              <EventListe events={g.events} zeigeTag={sort === "naehe" || g.titel === "Läuft gerade"} />
+              <EventListe events={g.events} zeigeTag={sort === "naehe" || g.titel === "Läuft gerade"} weitereTermine={weitere} />
             </div>
           </section>
         ))}

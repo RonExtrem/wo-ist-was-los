@@ -40,14 +40,23 @@ export function AnsichtWahl({ className = "" }: { className?: string }) {
 }
 
 /** Liste von Events in der gewählten Ansicht. */
-export function EventListe({ events, zeigeTag = true }: { events: EventKurz[]; zeigeTag?: boolean }) {
+export function EventListe({
+  events,
+  zeigeTag = true,
+  weitereTermine,
+}: {
+  events: EventKurz[];
+  zeigeTag?: boolean;
+  /** Weitere Termine derselben Veranstaltung (siehe termineZusammenfassen) */
+  weitereTermine?: Map<string, EventKurz[]>;
+}) {
   const { einstellungen } = useApp();
   const ansicht = einstellungen.ansicht;
   const klasse = ansicht === "kacheln" ? "grid grid-cols-2 gap-3" : ansicht === "liste" ? "flex flex-col gap-2" : "flex flex-col gap-3";
   return (
     <ul className={klasse}>
       {events.map((e, i) => (
-        <EventKarte key={e.id} event={e} index={i} zeigeTag={zeigeTag} ansicht={ansicht} />
+        <EventKarte key={e.id} event={e} index={i} zeigeTag={zeigeTag} ansicht={ansicht} weitere={weitereTermine?.get(e.id)} />
       ))}
     </ul>
   );
