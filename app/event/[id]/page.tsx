@@ -1,7 +1,9 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CalendarDays, MapPin, Ticket, TriangleAlert, Languages } from "lucide-react";
-import { ladeEvent } from "@/lib/events-server";
+import { CalendarDays, CalendarPlus, ChevronDown, MapPin, Ticket, TriangleAlert, Languages } from "lucide-react";
+import { ladeEvent, ladeWeitereTermine } from "@/lib/events-server";
+import { beschreibungSauber } from "@/lib/beschreibung";
 import { KategorieBild, kategorieInfo, KATEGORIE_ICON } from "@/components/KategorieBild";
 import { LAENDER } from "@/lib/event-typ";
 import { laeuftGerade, tagText, zeitText } from "@/lib/datum";
@@ -20,6 +22,8 @@ async function EventInhalt({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const e = await ladeEvent(id);
   if (!e) notFound();
+  const weitere = await ladeWeitereTermine(e);
+  const beschreibung = e.kurzbeschreibung ? beschreibungSauber(e.kurzbeschreibung) : null;
 
   const hauptKat = e.kategorien[0] ?? "sonstiges";
   const sprache = { it: "Italienisch", sl: "Slowenisch", en: "Englisch" }[e.originalsprache];
@@ -70,6 +74,34 @@ async function EventInhalt({ params }: { params: Promise<{ id: string }> }) {
               <p className="text-gedaempft">{zeitText(e)}</p>
             </div>
           </div>
+          {weitere.length > 0 && (
+            // Gleiche Veranstaltung an anderen Tagen – zum Aufklappen (ohne JavaScript: details/summary)
+            <details className="group bg-abendsonne-zart">
+              <summary className="flex min-h-14 cursor-pointer list-none items-center gap-4 p-4 text-abendsonne [&::-webkit-details-marker]:hidden">
+                <CalendarPlus aria-hidden className="h-6 w-6 shrink-0" />
+                <span className="flex-1">
+                  <span className="block text-lg font-semibold">
+                    {weitere.length === 1 ? "Noch 1 weiterer Termin" : `Noch ${weitere.length} weitere Termine`}
+                  </span>
+                  <span className="block text-[0.95rem]">Diese Veranstaltung gibt es auch an anderen Tagen – antippen</span>
+                </span>
+                <ChevronDown aria-hidden className="h-6 w-6 shrink-0 transition-transform group-open:rotate-180" />
+              </summary>
+              <ul className="flex flex-col gap-1.5 px-4 pb-4">
+                {weitere.map((w) => (
+                  <li key={w.id}>
+                    <Link
+                      href={`/event/${w.id}`}
+                      className="flex min-h-12 items-center justify-between gap-3 rounded-2xl bg-flaeche px-4 ring-1 ring-linie hover:bg-see-zart"
+                    >
+                      <span className="font-semibold">{tagText(w.beginn)}</span>
+                      <span className="truncate text-gedaempft">{zeitText(w)}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
           <div className="flex gap-4 p-4">
             <MapPin aria-hidden className="mt-0.5 h-6 w-6 shrink-0 text-see" />
             <div className="min-w-0">
@@ -93,7 +125,14 @@ async function EventInhalt({ params }: { params: Promise<{ id: string }> }) {
           <WetterKasten lat={e.lat} lng={e.lng} beginn={e.beginn} ende={e.ende} freiluft={e.freiluft} />
         )}
 
-        {e.kurzbeschreibung && <p className="mt-5 text-[1.1rem] leading-relaxed">{e.kurzbeschreibung}</p>}
+        {beschreibung && (
+          <>
+            <p className="mt-5 text-[1.1rem] leading-relaxed">{beschreibung.text}</p>
+            {beschreibung.gekuerzt && (
+              <p className="mt-2 text-[0.95rem] font-semibold text-see">Mehr Infos gibt es auf der Originalseite ↓</p>
+            )}
+          </>
+        )}
         {sprache && (
           <p className="mt-3 flex items-center gap-2 text-[0.9rem] text-gedaempft">
             <Languages aria-hidden className="h-4 w-4" /> Aus dem {sprache}en übersetzt

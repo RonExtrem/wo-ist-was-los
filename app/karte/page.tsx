@@ -582,7 +582,7 @@ function KartenInhalt() {
                 </button>
               </div>
               {alleListe && (
-                <p className="text-[0.9rem] text-gedaempft">Alle im Umkreis von {startpunkt.name} – die nächsten zuerst</p>
+                <p className="text-[0.9rem] text-gedaempft">Alle im Umkreis von {startpunkt.name} – die nächstgelegenen zuerst</p>
               )}
               {zoomen && gewaehlt.length > 1 && (
                 <button

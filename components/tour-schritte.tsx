@@ -135,7 +135,7 @@ export const TOUR: TourSchritt[] = [
     text: (
       <>
         Viele Veranstaltungen nah beieinander werden zu einem <strong>Kreis mit Zahl</strong>. Antippen zeigt sie als Liste, „Auf der Karte
-        zeigen“ zoomt hin. Oben auf <strong>„… Veranstaltungen · Liste“</strong> tippen zeigt alle im Umkreis, die nächsten zuerst. Die
+        zeigen“ zoomt hin. Oben auf <strong>„… Veranstaltungen · Liste“</strong> tippen zeigt alle im Umkreis, die nächstgelegenen zuerst. Die
         Zurück-Taste schließt die Liste.
       </>
     ),

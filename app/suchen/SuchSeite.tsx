@@ -369,7 +369,8 @@ export function SuchSeite() {
             <div role="group" aria-label="Sortieren" className="flex w-full rounded-full bg-flaeche-2 p-1 ring-1 ring-linie">
               {(
                 [
-                  { id: "naehe", text: "Nächste zuerst", Icon: MapPin },
+                  // „Nächste zuerst“ war missverständlich (zeitlich?) → „Nach Entfernung“ passt zu „Nach Datum“
+                  { id: "naehe", text: "Nach Entfernung", Icon: MapPin },
                   { id: "datum", text: "Nach Datum", Icon: CalendarDays },
                 ] as const
               ).map(({ id, text, Icon }) => (

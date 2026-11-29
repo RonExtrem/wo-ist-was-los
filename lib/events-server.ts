@@ -156,6 +156,27 @@ export async function ladeEvent(id: string): Promise<EventDetail | null> {
   };
 }
 
+/**
+ * Andere kommende Termine derselben Veranstaltung (gleicher Titel am gleichen Ort, Satzzeichen/Groß-Klein egal) –
+ * passt zu „Mehrere Termine zusammenfassen“ in den Listen (lib/client/termine-gruppieren.ts).
+ */
+export async function ladeWeitereTermine(e: { id: string; titel: string; ortName: string }): Promise<EventKurz[]> {
+  const norm = (feld: string) => `lower(trim(regexp_replace(${feld}, '[^[:alnum:]]+', ' ', 'g')))`;
+  const rows = (await sql().query(
+    `SELECT e.*, ST_Y(e.geo::geometry) AS lat, ST_X(e.geo::geometry) AS lng, NULL AS entfernung_km
+       FROM events e
+      WHERE e.id <> $1
+        AND e.status <> 'verschwunden'
+        AND ${NOCH_NICHT_VORBEI_SQL} >= now()
+        AND ${norm("e.titel")} = ${norm("$2")}
+        AND ${norm("e.ort_name")} = ${norm("$3")}
+      ORDER BY e.beginn
+      LIMIT 30`,
+    [e.id, e.titel, e.ortName]
+  )) as Zeile[];
+  return rows.map(zuKurz);
+}
+
 export async function ladeEventsNachIds(ids: string[]): Promise<EventKurz[]> {
   const gueltig = ids.filter((id) => /^[0-9a-f-]{36}$/i.test(id));
   if (!gueltig.length) return [];

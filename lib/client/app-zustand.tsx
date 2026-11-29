@@ -52,7 +52,7 @@ const STANDARD: Einstellungen = {
   interessen: [...STANDARD_INTERESSEN],
   schriftgroesse: "gross",
   theme: "auto",
-  ansicht: "gross",
+  ansicht: "kacheln", // Michi: Kacheln sind übersichtlicher, „weitere Termine“ sieht man besser
   erinnern: true,
   erinnerungFragen: true,
   neuFuerDich: "taeglich",
