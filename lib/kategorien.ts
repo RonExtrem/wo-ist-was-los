@@ -60,7 +60,7 @@ const KONZERT =
   /konzert|liveact|live-?act|live-?auftritt|live on stage|in concert|\bgig\b|\bband\b|musikabend|livemusik|live-?musik|live music|sängerin|\bsänger\b|chanson/;
 const FESTIVAL = /festival|open ?air|openair/;
 const KEIN_MUSIKFESTIVAL =
-  /(film|kino|theater|kinder|kulinar|wein|bier|genuss|literatur|lese|kunst|knödel|kürbis|kastanien|ballon|drachen|sport|yoga|street ?food|food|licht|lichter|laternen|tanz|zauber|comedy|kabarett|wissenschaft|science)[- ]?festival|open-?air-?kino/;
+  /(film|kino|theater|kinder|kulinar|wein|bier|genuss|literatur|lese|kunst|knödel|kürbis|kastanien|ballon|drachen|sport|yoga|street ?food|food|licht|lichter|laternen|tanz|zauber|comedy|kabarett|wissenschaft|science)[- ]?festival|festival-?(?:sound|feeling|stimmung|atmosph)|open-?air-?kino/;
 const THEATER =
   /theater|kabarett|lesung|ausstellung|museum|musical|comedy|kleinkunst|vernissage|\bkino\b|\bfilm|ballett|poetry|slam|variet[eé]|impro|puppen|marionett|schauspiel/;
 
