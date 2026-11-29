@@ -19,6 +19,7 @@ import { spittalRathausjournal } from "./quellen/spittal-rathausjournal.ts";
 import { festivalAlarm } from "./quellen/festival-alarm.ts";
 import { edmOesterreich } from "./quellen/edm-oesterreich.ts";
 import { grazTourismus } from "./quellen/graz-tourismus.ts";
+import { TOURISMUS_SEITEN, tourismusQuelle } from "./quellen/tourismus-jsonld.ts";
 import { aufraeumen } from "./aufraeumen.ts";
 
 // Reihenfolge = Wichtigkeit: Kärnten und Grenzgebiete zuerst, dann die anderen Bundesländer
@@ -40,6 +41,8 @@ const ALLE_QUELLEN: Quelle[] = [
   grazTourismus,
   ...meinbezirkRest,
   wohinVorarlberg,
+  // Tourismus-Kalender der anderen Bundesländer (Steiermark, Salzburg, Osttirol) – am Schluss, weil sie viele Seiten haben
+  ...TOURISMUS_SEITEN.map(tourismusQuelle),
 ];
 // Zeitgrenze: danach keine neue Quelle mehr anfangen (der Lauf soll sauber enden, bevor GitHub ihn abbricht)
 const MAX_MINUTEN = Number(process.env.MAX_MINUTEN ?? 320);
