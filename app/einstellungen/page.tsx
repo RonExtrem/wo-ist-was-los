@@ -6,7 +6,7 @@ import { tourStarten } from "@/lib/client/tour";
 import { useApp } from "@/lib/client/app-zustand";
 import { OrtSuche } from "@/components/StartpunktWahl";
 import { AnsichtWahl } from "@/components/EventListe";
-import { Benachrichtigungen } from "./Benachrichtigungen";
+import { Benachrichtigungen, Schalter } from "./Benachrichtigungen";
 import { Uebertragung } from "./Uebertragung";
 import Link from "next/link";
 import { KATEGORIE_ICON } from "@/components/KategorieBild";
@@ -152,6 +152,14 @@ export default function Einstellungen() {
 
       <Karte titel="Ansicht der Veranstaltungen" text="Groß mit Bild, Kacheln (zwei nebeneinander) oder eine kompakte Liste.">
         <AnsichtWahl />
+        <div className="mt-3">
+          <Schalter
+            an={e.termineZusammenfassen !== false}
+            onClick={() => setzeEinstellungen({ termineZusammenfassen: e.termineZusammenfassen === false })}
+            titel="Mehrere Termine zusammenfassen"
+            text="Gleiche Veranstaltung an mehreren Tagen (z. B. jeden Freitag Markt) nur einmal zeigen – mit „+ weitere Termine“. Gilt für Start, Suchen und Karte."
+          />
+        </div>
       </Karte>
 
       <Karte titel="Hell oder dunkel?">

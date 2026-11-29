@@ -29,6 +29,7 @@ import { zeitfenster } from "@/lib/datum";
 import { KATEGORIEN } from "@/lib/kategorien";
 import { KATEGORIE_ICON } from "@/components/KategorieBild";
 import { imSuchgebiet } from "@/lib/suchgebiet";
+import { termineZusammenfassenInReihenfolge } from "@/lib/client/termine-gruppieren";
 
 const SATELLIT_SCHLUESSEL = "wiwl-karte-satellit";
 const TIPP_SCHLUESSEL = "wiwl-karte-zahlen-tipp";
@@ -280,6 +281,14 @@ function KartenInhalt() {
   }, [liste, auswahl, alleListe]);
   /** So viele Karten zeigt die Gesamtliste höchstens (sonst wird das Handy langsam) */
   const MAX_ALLE = 200;
+  // Gleiche Veranstaltung an mehreren Tagen nur einmal, mit „+N weitere Termine“ (Schalter in „Suchen“/Einstellungen)
+  const { liste: gewaehltSichtbar, weitere: weitereTermine } = useMemo(
+    () =>
+      einstellungen.termineZusammenfassen !== false
+        ? termineZusammenfassenInReihenfolge(gewaehlt)
+        : { liste: gewaehlt, weitere: undefined },
+    [gewaehlt, einstellungen.termineZusammenfassen],
+  );
   const mitte = useMemo(
     () => ({ lat: startpunkt.lat, lng: startpunkt.lng, name: startpunkt.name }),
     [startpunkt.lat, startpunkt.lng, startpunkt.name],
@@ -589,10 +598,10 @@ function KartenInhalt() {
               )}
             </div>
             <ul className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain px-4 pb-4 pt-3">
-              {(alleListe ? gewaehlt.slice(0, MAX_ALLE) : gewaehlt).map((e, i) => (
-                <EventKarte key={e.id} event={e} index={i} ansicht="liste" mitBild />
+              {(alleListe ? gewaehltSichtbar.slice(0, MAX_ALLE) : gewaehltSichtbar).map((e, i) => (
+                <EventKarte key={e.id} event={e} index={i} ansicht="liste" mitBild weitere={weitereTermine?.get(e.id)} />
               ))}
-              {alleListe && gewaehlt.length > MAX_ALLE && (
+              {alleListe && gewaehltSichtbar.length > MAX_ALLE && (
                 <li className="rounded-2xl bg-flaeche-2 p-4 text-[0.95rem] text-gedaempft">
                   Hier die nächsten {MAX_ALLE}. Für alle {gewaehlt.length}: Umkreis oder Zeitraum oben kleiner machen – oder unter „Suchen“.
                 </li>

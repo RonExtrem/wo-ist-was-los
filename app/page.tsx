@@ -11,6 +11,7 @@ import { WeissenseeKopf } from "@/components/WeissenseeKopf";
 import { StartpunktWahl } from "@/components/StartpunktWahl";
 import { AnsichtWahl, EventListe, PRO_ABSCHNITT } from "@/components/EventListe";
 import { zeitfenster } from "@/lib/datum";
+import { termineZusammenfassenInReihenfolge } from "@/lib/client/termine-gruppieren";
 import { LAENDER, type EventKurz } from "@/lib/event-typ";
 
 function Abschnitt({
@@ -28,6 +29,14 @@ function Abschnitt({
   leerText: string;
 }) {
   const { einstellungen } = useApp();
+  // Gleiche Veranstaltung an mehreren Tagen nur einmal zeigen (Schalter in „Suchen“ und den Einstellungen)
+  const { liste, weitere } = useMemo(
+    () =>
+      events && einstellungen.termineZusammenfassen !== false
+        ? termineZusammenfassenInReihenfolge(events)
+        : { liste: events ?? [], weitere: undefined },
+    [events, einstellungen.termineZusammenfassen],
+  );
   return (
     <section data-tour="abschnitt" className="mt-9">
       <div className="mb-3 flex items-end justify-between gap-3">
@@ -46,7 +55,7 @@ function Abschnitt({
           <LoaderCircle className="h-6 w-6 animate-spin" /> Wird geladen …
         </div>
       ) : events.length ? (
-        <EventListe events={events.slice(0, PRO_ABSCHNITT[einstellungen.ansicht])} />
+        <EventListe events={liste.slice(0, PRO_ABSCHNITT[einstellungen.ansicht])} weitereTermine={weitere} />
       ) : (
         <p className="rounded-3xl bg-flaeche-2 px-5 py-6 text-center text-gedaempft">{leerText}</p>
       )}

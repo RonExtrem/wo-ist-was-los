@@ -15,7 +15,7 @@ import { KATEGORIEN } from "@/lib/kategorien";
 import { LAENDER, type EventKurz } from "@/lib/event-typ";
 import { REGIONEN, landVonRegion } from "@/lib/regionen";
 import { laeuftGerade, tagUeberschrift, wienTag, zeitfenster } from "@/lib/datum";
-import { termineZusammenfassen } from "@/lib/client/termine-gruppieren";
+import { termineZusammenfassenInReihenfolge } from "@/lib/client/termine-gruppieren";
 
 const ZEITEN = [
   { id: "heute-morgen", text: "Heute & morgen" },
@@ -176,13 +176,9 @@ export function SuchSeite() {
   const zusammenfassen = einstellungen.termineZusammenfassen !== false;
   const { liste: sichtbar, weitere } = useMemo(() => {
     if (!events) return { liste: [] as EventKurz[], weitere: new Map<string, EventKurz[]>() };
-    // nach Datum zusammenfassen, damit immer der nächste Termin vorne steht
     if (!zusammenfassen) return { liste: events, weitere: new Map<string, EventKurz[]>() };
-    const nachDatum = [...events].sort((a, b) => a.beginn.localeCompare(b.beginn));
-    const { liste, weitere } = termineZusammenfassen(nachDatum);
-    const behalten = new Set(liste.map((e) => e.id));
-    // Reihenfolge der Serverliste beibehalten (bei „Nächste zuerst“ = Entfernung)
-    return { liste: events.filter((e) => behalten.has(e.id)), weitere };
+    // Reihenfolge der Serverliste beibehalten (bei „Nächste zuerst“ = Entfernung), sichtbar bleibt der nächste Termin
+    return termineZusammenfassenInReihenfolge(events);
   }, [events, zusammenfassen]);
 
   // Nach Tagen gruppieren; laufende mehrtägige Events kommen oben in „Läuft gerade“.

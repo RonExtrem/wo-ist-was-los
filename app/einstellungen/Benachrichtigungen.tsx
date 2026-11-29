@@ -5,7 +5,7 @@ import { Bell, BellOff, Check, Send } from "lucide-react";
 import { useApp } from "@/lib/client/app-zustand";
 import { pushAusschalten, pushEinschalten, pushStatus, type PushStatus } from "@/lib/client/push";
 
-function Schalter({ an, onClick, titel, text }: { an: boolean; onClick: () => void; titel: string; text: string }) {
+export function Schalter({ an, onClick, titel, text }: { an: boolean; onClick: () => void; titel: string; text: string }) {
   return (
     <button
       type="button"

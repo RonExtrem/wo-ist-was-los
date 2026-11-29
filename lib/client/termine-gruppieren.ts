@@ -26,3 +26,13 @@ export function termineZusammenfassen(events: EventKurz[]): { liste: EventKurz[]
   }
   return { liste, weitere };
 }
+
+/**
+ * Wie termineZusammenfassen, aber die Liste behält ihre Reihenfolge (z. B. nach Entfernung oder „Für dich“) –
+ * gezeigt wird jeweils der früheste Termin an der Stelle, an der er in der Liste steht.
+ */
+export function termineZusammenfassenInReihenfolge(events: EventKurz[]): { liste: EventKurz[]; weitere: Map<string, EventKurz[]> } {
+  const { liste, weitere } = termineZusammenfassen([...events].sort((a, b) => a.beginn.localeCompare(b.beginn)));
+  const behalten = new Set(liste.map((e) => e.id));
+  return { liste: events.filter((e) => behalten.has(e.id)), weitere };
+}
