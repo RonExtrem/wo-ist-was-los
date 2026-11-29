@@ -15,6 +15,7 @@ import { dolomiti } from "./quellen/dolomiti.ts";
 import { wohinVorarlberg } from "./quellen/wohin-vol.ts";
 import { akSportboerse } from "./quellen/ak-sportboerse.ts";
 import { visitVillach } from "./quellen/visitvillach.ts";
+import { spittalRathausjournal } from "./quellen/spittal-rathausjournal.ts";
 import { aufraeumen } from "./aufraeumen.ts";
 
 // Reihenfolge = Wichtigkeit: Kärnten und Grenzgebiete zuerst, dann die anderen Bundesländer
@@ -24,6 +25,7 @@ const ALLE_QUELLEN: Quelle[] = [
   akSportboerse,
   meinbezirkKaernten,
   visitVillach,
+  spittalRathausjournal,
   ...GEMEINDEN.map(gemeindeQuelle),
   kranjskaGora,
   suedtirol,

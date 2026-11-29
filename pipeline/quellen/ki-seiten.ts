@@ -57,9 +57,9 @@ export const KI_SEITEN: KiSeite[] = [
 const KAT_IDS = KATEGORIEN.map((k) => k.id);
 
 /** Bei Änderungen an Anweisung oder Schema erhöhen → alle Seiten werden neu an die KI geschickt. */
-const ANWEISUNG_VERSION = "4";
+export const ANWEISUNG_VERSION = "4";
 
-const SCHEMA = {
+export const SCHEMA = {
   type: "OBJECT",
   properties: {
     events: {
@@ -92,7 +92,7 @@ const SCHEMA = {
   required: ["events"],
 };
 
-interface KiEvent {
+export interface KiEvent {
   titel: string;
   beschreibung?: string;
   originalsprache?: string;
@@ -112,7 +112,7 @@ interface KiEvent {
   unsicher: boolean;
 }
 
-function prompt(seite: KiSeite, text: string): string {
+export function prompt(seite: KiSeite, text: string): string {
   const heute = wienTag(new Date());
   return `Du liest den Text einer Webseite und listest alle darin genannten Veranstaltungen auf.
 Heute ist der ${heute}. Region: ${seite.region} (${seite.land}).
@@ -147,7 +147,7 @@ function zuDatum(tag: string, uhrzeit?: string): Date | null {
   return wienZeit(Number(m[1]), Number(m[2]), Number(m[3]), u ? Number(u[1]) : 0, u ? Number(u[2]) : 0);
 }
 
-function inRohEvents(seite: KiSeite, liste: KiEvent[]): RohEvent[] {
+export function inRohEvents(seite: KiSeite, liste: KiEvent[]): RohEvent[] {
   const out: RohEvent[] = [];
   for (const e of liste) {
     const beginn = zuDatum(e.datum_beginn, e.uhrzeit_beginn);

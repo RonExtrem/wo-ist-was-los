@@ -46,6 +46,20 @@ export async function erlaubt(url: string): Promise<boolean> {
 
 /** Text einer Seite holen – mit mindestens `abstandMs` zwischen zwei Abrufen beim selben Server. */
 export async function holeText(url: string, abstandMs = 1200): Promise<string> {
+  return (await holen(url, abstandMs, 30_000)).text();
+}
+
+/** Datei (z. B. PDF) holen – gleiche Regeln wie holeText, aber längere Wartezeit für große Dateien. 404 → null. */
+export async function holeDatei(url: string, abstandMs = 1200): Promise<Buffer | null> {
+  try {
+    return Buffer.from(await (await holen(url, abstandMs, 120_000)).arrayBuffer());
+  } catch (err) {
+    if (String(err).includes("HTTP 404")) return null;
+    throw err;
+  }
+}
+
+async function holen(url: string, abstandMs: number, zeitMs: number): Promise<Response> {
   if (!(await erlaubt(url))) throw new Error(`robots.txt verbietet ${url}`);
   const host = new URL(url).host;
   const seit = Date.now() - (letzterAbruf.get(host) ?? 0);
@@ -57,11 +71,11 @@ export async function holeText(url: string, abstandMs = 1200): Promise<string> {
     try {
       const res = await fetch(url, {
         headers: { "User-Agent": KENNUNG, "Accept-Language": "de-AT,de;q=0.9" },
-        signal: AbortSignal.timeout(30_000),
+        signal: AbortSignal.timeout(zeitMs),
       });
       if (res.status === 429 || res.status >= 500) throw new Error(`HTTP ${res.status}`);
       if (!res.ok) throw new Error(`HTTP ${res.status} bei ${url}`);
-      return await res.text();
+      return res;
     } catch (err) {
       letzterFehler = err;
       if (String(err).includes("HTTP 4") && !String(err).includes("429")) break;

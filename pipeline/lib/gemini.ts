@@ -19,7 +19,13 @@ export function kiAufrufeBisher(): number {
 
 export class KiKontingentErschoepft extends Error {}
 
-export async function kiJson<T>(prompt: string, schema: object): Promise<T> {
+/** Datei, die die KI zusätzlich zum Text liest (z. B. ein PDF bis ca. 15 MB – Gemini nimmt bis 20 MB direkt an). */
+export interface KiAnhang {
+  mimeType: string;
+  daten: Buffer;
+}
+
+export async function kiJson<T>(prompt: string, schema: object, anhang?: KiAnhang): Promise<T> {
   const key = process.env.GEMINI_API_KEY;
   if (!key) throw new Error("GEMINI_API_KEY fehlt");
   if (aufrufe >= MAX_AUFRUFE) throw new KiKontingentErschoepft(`Höchstzahl von ${MAX_AUFRUFE} KI-Aufrufen pro Lauf erreicht`);
@@ -38,10 +44,19 @@ export async function kiJson<T>(prompt: string, schema: object): Promise<T> {
           method: "POST",
           headers: { "x-goog-api-key": key, "content-type": "application/json" },
           body: JSON.stringify({
-            contents: [{ role: "user", parts: [{ text: prompt }] }],
+            contents: [
+              {
+                role: "user",
+                parts: [
+                  ...(anhang ? [{ inlineData: { mimeType: anhang.mimeType, data: anhang.daten.toString("base64") } }] : []),
+                  { text: prompt },
+                ],
+              },
+            ],
             generationConfig: { responseMimeType: "application/json", responseSchema: schema, temperature: 0.1 },
           }),
-          signal: AbortSignal.timeout(90_000),
+          // Ein ganzes PDF zu lesen dauert länger
+          signal: AbortSignal.timeout(anhang ? 240_000 : 90_000),
         });
       } catch (err) {
         // Zeitüberschreitung/Netzfehler → Modell ist überlastet, gleich das nächste probieren
