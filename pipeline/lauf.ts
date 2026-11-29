@@ -72,6 +72,7 @@ async function main() {
   log(`Event-Sammler startet (${quellen.map((q) => q.id).join(", ")})${trocken ? " – TROCKENLAUF, nichts wird gespeichert" : ""}`);
 
   const pool = db();
+  const schonHeute = new Set<string>();
   // Ersatz-Termin: Wenn heute (seit Mitternacht Wiener Zeit) schon fertig gesammelt wurde, nichts doppelt tun.
   // Kalendertag statt „letzte 18 Stunden“: sonst würde ein verspäteter Lauf um 10 Uhr den pünktlichen der nächsten Nacht verhindern.
   // Läuft gerade einer, wartet GitHub (concurrency) und dieser hier sieht danach den fertigen Lauf.
@@ -87,6 +88,14 @@ async function main() {
       await dbSchliessen();
       return;
     }
+    // Der Nachtlauf wurde abgebrochen (29.11.2026: GitHub nach 1 h 45 ohne Grund)? Dann dort weitermachen,
+    // statt alles von vorne zu holen: Quellen, die heute schon fertig wurden, auslassen.
+    const { rows: fertig } = await pool.query(
+      `SELECT id FROM quellen
+        WHERE letzter_lauf >= (date_trunc('day', now() AT TIME ZONE 'Europe/Vienna') AT TIME ZONE 'Europe/Vienna')`,
+    );
+    for (const r of fertig) schonHeute.add(r.id as string);
+    if (schonHeute.size) log(`Abgebrochener Lauf von heute: ${schonHeute.size} Quellen sind schon fertig und werden ausgelassen.`);
   }
   let laufId: number | null = null;
   if (!trocken) {
@@ -96,6 +105,7 @@ async function main() {
 
   const berichte: QuellenBericht[] = [];
   for (const q of quellen) {
+    if (schonHeute.has(q.id)) continue;
     if (Date.now() - laufStart.getTime() > MAX_MINUTEN * 60_000) {
       log(`
 ⏱ Zeitgrenze von ${MAX_MINUTEN} Minuten erreicht – ${q.name} und folgende kommen beim nächsten Lauf dran.`);
