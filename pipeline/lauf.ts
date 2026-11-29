@@ -16,6 +16,9 @@ import { wohinVorarlberg } from "./quellen/wohin-vol.ts";
 import { akSportboerse } from "./quellen/ak-sportboerse.ts";
 import { visitVillach } from "./quellen/visitvillach.ts";
 import { spittalRathausjournal } from "./quellen/spittal-rathausjournal.ts";
+import { festivalAlarm } from "./quellen/festival-alarm.ts";
+import { edmOesterreich } from "./quellen/edm-oesterreich.ts";
+import { grazTourismus } from "./quellen/graz-tourismus.ts";
 import { aufraeumen } from "./aufraeumen.ts";
 
 // Reihenfolge = Wichtigkeit: Kärnten und Grenzgebiete zuerst, dann die anderen Bundesländer
@@ -31,6 +34,10 @@ const ALLE_QUELLEN: Quelle[] = [
   suedtirol,
   dolomiti,
   ...KI_SEITEN.map(kiQuelle),
+  // Große Konzerte & Festivals in ganz Österreich (+ Slowenien/Italien)
+  festivalAlarm,
+  edmOesterreich,
+  grazTourismus,
   ...meinbezirkRest,
   wohinVorarlberg,
 ];

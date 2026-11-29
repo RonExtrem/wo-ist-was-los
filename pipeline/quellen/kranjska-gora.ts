@@ -12,7 +12,7 @@ const LISTE = `${BASIS}/wp-json/wp/v2/dogodki?lang=de&per_page=80&orderby=modifi
 /** Kategorie der Seite (class_list „kategorije-dogodkov-…“) → unsere Kategorie. */
 function kategorieAusSeite(klassen: string[]): KategorieId | null {
   const k = klassen.join(" ");
-  if (/musik|glasba|koncert/.test(k)) return "schlager-volksmusik";
+  if (/musik|glasba|koncert/.test(k)) return "konzert"; // Richtung erkennt kategorienVerfeinern() aus dem Text
   if (/sport|sport/.test(k)) return "sport";
   if (/tradition|tradicij|kulinar/.test(k)) return "feste-brauchtum";
   if (/kultur/.test(k)) return "klassik-kultur";

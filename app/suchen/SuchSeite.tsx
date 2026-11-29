@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { CalendarDays, ChevronDown, LoaderCircle, MapPin, RotateCcw, Shapes, Sparkles, X } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
+import { CalendarDays, ChevronDown, Globe, LoaderCircle, MapPin, MoveHorizontal, Pencil, RotateCcw, Shapes, Sparkles, X } from "lucide-react";
 import { useApp } from "@/lib/client/app-zustand";
 import { useEvents } from "@/lib/client/use-events";
 import { useStunde } from "@/lib/client/use-stunde";
@@ -10,8 +11,8 @@ import { aufStunde, useZahlen } from "@/lib/client/use-zahlen";
 import { AnsichtWahl, EventListe } from "@/components/EventListe";
 import { StartpunktWahl } from "@/components/StartpunktWahl";
 import { SuchFeld } from "@/components/SuchFeld";
-import { KATEGORIE_ICON } from "@/components/KategorieBild";
-import { KATEGORIEN } from "@/lib/kategorien";
+import { ThemenWahl } from "@/components/ThemenWahl";
+import { KATEGORIEN, MUSIK_GRUPPE, MUSIK_IDS, istMusik } from "@/lib/kategorien";
 import { LAENDER, type EventKurz } from "@/lib/event-typ";
 import { REGIONEN, landVonRegion } from "@/lib/regionen";
 import { laeuftGerade, tagUeberschrift, wienTag, zeitfenster } from "@/lib/datum";
@@ -79,12 +80,52 @@ function Chip({ an, onClick, children }: { an: boolean; onClick: () => void; chi
   );
 }
 
-function Reihe({ titel, tour, children }: { titel: string; tour?: string; children: React.ReactNode }) {
+/** Eine der vier großen Kacheln „Wo? · Wann? · Wie weit? · Was?“ – zeigt die aktuelle Wahl, Antippen klappt auf */
+function Kachel({
+  offen,
+  onClick,
+  icon: Icon,
+  farbe,
+  frage,
+  wert,
+  tour,
+}: {
+  offen: boolean;
+  onClick: () => void;
+  icon: typeof MapPin;
+  farbe: string;
+  frage: string;
+  wert: string;
+  tour?: string;
+}) {
   return (
-    <div data-tour={tour} className="mt-4">
-      <p className="mb-2 text-[0.9rem] font-semibold text-gedaempft">{titel}</p>
-      <div className="flex flex-wrap gap-2">{children}</div>
-    </div>
+    <button
+      type="button"
+      data-tour={tour}
+      onClick={onClick}
+      aria-expanded={offen}
+      className={`relative flex min-h-[5.25rem] flex-col justify-between gap-1 overflow-hidden rounded-3xl p-3 text-left transition-all ${
+        offen ? "shadow-karte ring-2" : "shadow-sm ring-1 ring-linie active:scale-[0.98]"
+      }`}
+      style={
+        offen
+          ? { background: `color-mix(in oklab, ${farbe} 14%, var(--flaeche))`, ["--tw-ring-color" as string]: farbe }
+          : { background: `linear-gradient(150deg, color-mix(in oklab, ${farbe} 10%, var(--flaeche)) 0%, var(--flaeche) 70%)` }
+      }
+    >
+      <span className="flex items-center gap-2">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-white shadow-sm" style={{ background: farbe }}>
+          <Icon aria-hidden className="h-[1.1rem] w-[1.1rem]" />
+        </span>
+        <span className="min-w-0 flex-1 whitespace-nowrap text-[0.95rem] font-bold" style={{ color: farbe }}>
+          {frage}
+        </span>
+      </span>
+      <span className="flex items-end gap-1">
+        <span className="line-clamp-2 min-w-0 flex-1 text-[1.05rem] font-semibold leading-snug [overflow-wrap:anywhere]">{wert}</span>
+        <ChevronDown aria-hidden className={`mb-0.5 h-5 w-5 shrink-0 text-gedaempft transition-transform ${offen ? "rotate-180" : ""}`} />
+      </span>
+    </button>
   );
 }
 
@@ -93,7 +134,8 @@ export function SuchSeite() {
   const params = useSearchParams();
   const router = useRouter();
   const pfad = usePathname();
-  const [offen, setOffen] = useState<"themen" | "wo" | null>(null);
+  const [offen, setOffen] = useState<"wo" | "wann" | "weit" | "was" | "land" | null>(null);
+  const auf = (bereich: NonNullable<typeof offen>) => setOffen((o) => (o === bereich ? null : bereich));
 
   // Filter stehen in der Adresse → „Alle“-Links der Startseite funktionieren, Zurück-Knopf auch
   const zeit = (ZEITEN.find((z) => z.id === params.get("zeit"))?.id ?? "monat") as ZeitId;
@@ -149,7 +191,7 @@ export function SuchSeite() {
   // Zahlen pro Land (im Umkreis – so viele zeigt die Liste nach dem Antippen) und Bundesland (ganzes Bundesland),
   // nur wenn „Land & Bundesland" offen ist. Auf die Stunde gerundet, sonst springen die Knöpfe bei jedem Antippen.
   const z = useZahlen(
-    offen === "wo" && abfrage
+    offen === "land" && abfrage
       ? {
           von: aufStunde(abfrage.von),
           bis: aufStunde(abfrage.bis),
@@ -160,6 +202,25 @@ export function SuchSeite() {
           ...(abfrage.radius === "alle" ? {} : { lat: String(abfrage.lat), lng: String(abfrage.lng), radius: String(abfrage.radius) }),
         }
       : null
+  );
+
+  // Treffer pro Thema (mit allen übrigen Filtern) – nur wenn „Was?“ offen ist
+  const themenZahlen = useZahlen(
+    offen === "was" && abfrage
+      ? {
+          lat: String(abfrage.lat),
+          lng: String(abfrage.lng),
+          radius: String(abfrage.radius),
+          von: aufStunde(abfrage.von),
+          bis: aufStunde(abfrage.bis),
+          land: land.join(","),
+          region: region.join(","),
+          gratis: gratis ? "1" : "",
+          q,
+          neu: neu ? String(neu) : "",
+        }
+      : null,
+    "/api/kategorien"
   );
 
   const landUmschalten = (id: string) => {
@@ -210,11 +271,66 @@ export function SuchSeite() {
 
   const filterAnzahl = kat.length + land.length + region.length + (gratis ? 1 : 0);
 
+  // ── Texte für die Kacheln und die mitlaufende Zeile „Deine Auswahl“ ──
+  const ortText = startpunkt.art === "daheim" ? `Daheim · ${startpunkt.name.replace(" an der Drau", "")}` : startpunkt.name;
+  const zeitText = ZEITEN.find((z) => z.id === zeit)?.text ?? "";
+  const regionName = (id: string) => REGIONEN[landVonRegion(id) ?? ""]?.liste.find((r) => r.id === id)?.name ?? id;
+  const weitText = region.length
+    ? region.length === 1
+      ? `Ganz ${regionName(region[0])}`
+      : `${region.length} Bundesländer`
+    : radius === "alle"
+      ? "Alle Entfernungen"
+      : radius === "5"
+        ? "Nur im Ort"
+        : `Bis ${radius} km`;
+  const musikGewaehlt = MUSIK_IDS.filter((id) => kat.includes(id));
+  const themenNamen = [
+    ...(musikGewaehlt.length === MUSIK_IDS.length ? [MUSIK_GRUPPE.name] : musikGewaehlt.map((id) => KATEGORIEN.find((k) => k.id === id)?.name ?? id)),
+    ...kat.filter((id) => !istMusik(id)).map((id) => KATEGORIEN.find((k) => k.id === id)?.name ?? id),
+  ];
+  const wasText = themenNamen.length === 0 ? "Alle Themen" : themenNamen.length === 1 ? themenNamen[0] : `${themenNamen.length} Themen`;
+  const landNamen = region.length ? region.map(regionName) : land.map((l) => LAENDER[l]?.name ?? l);
+  // Lange Themennamen in der Zeile kürzen: „Advent & Weihnachtsmärkte“ → „Advent“, „DJ, Electronic & Party“ → „DJ“
+  const kurz = (name: string) => (name.length > 14 ? name.split(/,| & /)[0] : name);
+  const auswahl = [
+    ortText,
+    region.length ? null : weitText,
+    landNamen.join(", "),
+    zeitText,
+    themenNamen.length > 4 ? `${themenNamen.length} Themen` : themenNamen.map(kurz).join(", "),
+    gratis ? "Nur gratis" : null,
+    neu ? "Nur neue" : null,
+  ].filter((x): x is string => !!x);
+
+  // Mitlaufende Zeile erst zeigen, wenn die Kacheln aus dem Bild gescrollt sind
+  const filterBereich = useRef<HTMLDivElement>(null);
+  const [filterWeg, setFilterWeg] = useState(false);
+  useEffect(() => {
+    const el = filterBereich.current;
+    if (!el) return;
+    const beob = new IntersectionObserver(([e]) => setFilterWeg(!e.isIntersecting && e.boundingClientRect.top < 0), {
+      rootMargin: "-100px 0px 0px 0px",
+    });
+    beob.observe(el);
+    return () => beob.disconnect();
+  }, []);
+  // Höhe des mitlaufenden Kopfs messen → Tages-/Entfernungs-Überschriften kleben genau darunter
+  const kopf = useRef<HTMLDivElement>(null);
+  const [kopfHoehe, setKopfHoehe] = useState<number | null>(null);
+  useEffect(() => {
+    const el = kopf.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setKopfHoehe(el.offsetHeight));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
   return (
     <main className="mx-auto w-full max-w-xl flex-1 px-5 pt-[calc(env(safe-area-inset-top)+1.25rem)]">
       <h1 className="font-titel text-[2.1rem] leading-tight">Suchen</h1>
 
-      {/* Suchfeld läuft beim Scrollen oben mit; Antippen öffnet den Such-Bildschirm mit Vorschlägen */}
+      {/* Suchfeld läuft beim Scrollen oben mit – darunter (nach dem Runterscrollen) die Zeile „Deine Auswahl“ */}
       <SuchFeld
         key={q}
         wert={q}
@@ -225,6 +341,37 @@ export function SuchSeite() {
         radius={radius === "alle" ? "alle" : Number(radius) || 50}
         // Dieselben Filter wie die Liste, damit „N Treffer" zur Liste passt
         filter={{ kat, land, region, gratis, neu }}
+        kopfRef={kopf}
+        zusatz={
+          <AnimatePresence initial={false}>
+            {filterWeg && (
+              <motion.button
+                key="auswahl"
+                type="button"
+                onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: "auto" }}
+                exit={{ opacity: 0, height: 0 }}
+                transition={{ duration: 0.18 }}
+                className="block w-full overflow-hidden text-left"
+                aria-label={`Deine Auswahl: ${auswahl.join(", ")}. Antippen zum Ändern`}
+              >
+                <span className="mt-2 flex items-center gap-2 rounded-2xl bg-see-zart p-2 text-see">
+                  <span className="flex min-w-0 flex-1 flex-wrap gap-1">
+                    {auswahl.map((t, i) => (
+                      <span key={i} className="rounded-full bg-flaeche/70 px-2 py-0.5 text-[0.85rem] font-semibold leading-snug text-foreground">
+                        {t}
+                      </span>
+                    ))}
+                  </span>
+                  <span className="flex shrink-0 items-center gap-1 rounded-full bg-see px-2.5 py-1.5 text-[0.85rem] font-bold text-white">
+                    <Pencil aria-hidden className="h-3.5 w-3.5" /> Ändern
+                  </span>
+                </span>
+              </motion.button>
+            )}
+          </AnimatePresence>
+        }
       />
 
       {neu > 0 && (
@@ -238,43 +385,93 @@ export function SuchSeite() {
         </button>
       )}
 
-      <div className="mt-5">
-        <StartpunktWahl
-          titel="Wo? (Ort, Postleitzahl oder Standort)"
-          andererOrtText="Ort oder PLZ wählen …"
-          // Ort gewählt → zuerst nur zeigen, was dort selbst los ist; „Wie weit?“ macht es wieder größer
-          nachOrtWahl={() => setze({ radius: "5", region: null })}
-        />
-      </div>
+      <div ref={filterBereich} className="mt-4">
+        {/* Vier Kacheln: Wo? · Wann? · Wie weit? · Was? – antippen klappt die Auswahl darunter auf */}
+        <div className="grid grid-cols-2 gap-2.5">
+          <Kachel offen={offen === "wo"} onClick={() => auf("wo")} icon={MapPin} farbe="var(--see)" frage="Wo?" wert={ortText} />
+          <Kachel offen={offen === "wann"} onClick={() => auf("wann")} icon={CalendarDays} farbe="var(--abendsonne)" frage="Wann?" wert={zeitText} tour="wann" />
+          <Kachel offen={offen === "weit"} onClick={() => auf("weit")} icon={MoveHorizontal} farbe="var(--laerche)" frage="Wie weit?" wert={weitText} tour="wie-weit" />
+          <Kachel offen={offen === "was"} onClick={() => auf("was")} icon={Shapes} farbe="#7C3AED" frage="Was?" wert={wasText} tour="mehr-filter" />
+        </div>
 
-      <Reihe titel="Wann?" tour="wann">
-        {ZEITEN.map((z) => (
-          <Chip key={z.id} an={zeit === z.id} onClick={() => setze({ zeit: z.id })}>
-            {z.text}
-          </Chip>
-        ))}
-      </Reihe>
+        <AnimatePresence initial={false} mode="wait">
+          {offen && offen !== "land" && (
+            <motion.div
+              key={offen}
+              initial={{ opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.16 }}
+              className={offen === "was" ? "mt-3" : "mt-3 rounded-3xl bg-flaeche-2 p-4"}
+            >
+              {offen === "wo" && (
+                <StartpunktWahl
+                  titel="Von wo aus suchen? Ort, Postleitzahl oder Standort"
+                  andererOrtText="Ort oder PLZ wählen …"
+                  // Ort gewählt → zuerst nur zeigen, was dort selbst los ist; „Wie weit?“ macht es wieder größer
+                  nachOrtWahl={() => {
+                    setze({ radius: "5", region: null });
+                    setOffen(null);
+                  }}
+                />
+              )}
+              {offen === "wann" && (
+                <>
+                  <p className="mb-2 text-[0.9rem] font-semibold text-gedaempft">Welcher Zeitraum?</p>
+                  <div className="flex flex-wrap gap-2">
+                    {ZEITEN.map((z) => (
+                      <Chip
+                        key={z.id}
+                        an={zeit === z.id}
+                        onClick={() => {
+                          setze({ zeit: z.id });
+                          setOffen(null);
+                        }}
+                      >
+                        {z.text}
+                      </Chip>
+                    ))}
+                  </div>
+                </>
+              )}
+              {offen === "weit" && (
+                <>
+                  <p className="mb-2 text-[0.9rem] font-semibold text-gedaempft">Wie weit von {ortText.replace("Daheim · ", "")} aus?</p>
+                  <div className="flex flex-wrap gap-2">
+                    {UMKREISE.map((u) => (
+                      // Ein km-Umkreis sucht wieder ab dem Startpunkt – gewählte Bundesländer fallen dann weg
+                      <Chip
+                        key={u}
+                        an={radius === u && !region.length}
+                        onClick={() => {
+                          setze(u === "alle" ? { radius: u } : { radius: u, region: null });
+                          setOffen(null);
+                        }}
+                      >
+                        {u === "alle" ? "Alle" : u === "5" ? "Nur im Ort" : `${u} km`}
+                      </Chip>
+                    ))}
+                  </div>
+                  {region.length > 0 && (
+                    <p className="mt-3 text-[0.9rem] text-gedaempft">
+                      Gerade ist ein Bundesland gewählt – es wird das ganze Bundesland gezeigt. Ein Umkreis hebt das wieder auf.
+                    </p>
+                  )}
+                </>
+              )}
+              {offen === "was" && (
+                <>
+                  <p className="mb-2 px-1 text-[0.9rem] text-gedaempft">Nichts angetippt = alle Themen. Die Zahl zeigt, wie viele es gerade gibt.</p>
+                  <ThemenWahl gewaehlt={kat} aendern={(neuKat) => setze({ kat: neuKat.join(",") || null })} zahlen={themenZahlen} />
+                </>
+              )}
+            </motion.div>
+          )}
+        </AnimatePresence>
 
-      <Reihe titel="Wie weit?" tour="wie-weit">
-        {UMKREISE.map((u) => (
-          // Ein km-Umkreis sucht wieder ab dem Startpunkt – gewählte Bundesländer fallen dann weg
-          <Chip key={u} an={radius === u} onClick={() => setze(u === "alle" ? { radius: u } : { radius: u, region: null })}>
-            {u === "alle" ? "Alle" : u === "5" ? "Nur im Ort" : `${u} km`}
-          </Chip>
-        ))}
-      </Reihe>
-
-      <div data-tour="mehr-filter" className="mt-4">
-        <p className="mb-2 text-[0.9rem] font-semibold text-gedaempft">Genauer eingrenzen</p>
-        <div className="flex flex-wrap items-center gap-2">
-          <Klapper offen={offen === "themen"} onClick={() => setOffen((o) => (o === "themen" ? null : "themen"))} icon={Shapes} text="Themen" anzahl={kat.length} />
-          <Klapper
-            offen={offen === "wo"}
-            onClick={() => setOffen((o) => (o === "wo" ? null : "wo"))}
-            icon={MapPin}
-            text="Land & Bundesland"
-            anzahl={land.length + region.length}
-          />
+        {/* Weitere Filter in einer Zeile */}
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <Klapper offen={offen === "land"} onClick={() => auf("land")} icon={Globe} text="Bundesland" anzahl={land.length + region.length} />
           <Chip an={gratis} onClick={() => setze({ gratis: gratis ? null : "1" })}>
             Nur gratis
           </Chip>
@@ -290,24 +487,7 @@ export function SuchSeite() {
         </div>
       </div>
 
-      {offen === "themen" && (
-        <div className="mt-3 rounded-3xl bg-flaeche-2 p-4">
-          <p className="font-semibold">Was interessiert dich?</p>
-          <p className="text-[0.9rem] text-gedaempft">Nichts angetippt = alle Themen. Mehrere gehen auch.</p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {KATEGORIEN.map((k) => {
-              const Icon = KATEGORIE_ICON[k.id];
-              return (
-                <Chip key={k.id} an={kat.includes(k.id)} onClick={() => setze({ kat: umschalten("kat", k.id) || null })}>
-                  <Icon className="h-5 w-5" style={{ color: kat.includes(k.id) ? "white" : k.farbe }} /> {k.name}
-                </Chip>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {offen === "wo" && (
+      {offen === "land" && (
         <div className="mt-3 rounded-3xl bg-flaeche-2 p-4">
           <p className="font-semibold">In welchem Land?</p>
           <p className="text-[0.9rem] text-gedaempft">Nichts angetippt = alle Länder. Bei Österreich und Italien kannst du danach einzelne Bundesländer bzw. Regionen wählen.</p>
@@ -420,7 +600,13 @@ export function SuchSeite() {
         )}
         {gruppen.map((g) => (
           <section key={g.titel} className="mt-6">
-            <h2 className="sticky top-[calc(env(safe-area-inset-top)+5.25rem)] z-10 -mx-5 bg-background/95 px-5 py-2 font-titel text-xl backdrop-blur">{g.titel}</h2>
+            <h2
+              className="sticky top-[calc(env(safe-area-inset-top)+5.25rem)] z-10 -mx-5 bg-background/95 px-5 py-2 font-titel text-xl backdrop-blur"
+              // Genau unter dem mitlaufenden Kopf (Suchfeld + ggf. Zeile „Deine Auswahl“)
+              style={kopfHoehe ? { top: kopfHoehe } : undefined}
+            >
+              {g.titel}
+            </h2>
             <div className="mt-2">
               <EventListe events={g.events} zeigeTag={sort === "naehe" || g.titel === "Läuft gerade"} weitereTermine={weitere} />
             </div>

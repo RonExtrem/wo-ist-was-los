@@ -131,7 +131,7 @@ Regeln:
 - Weglassen: Gottesdienste, Kurse/Workshops, Fachvorträge, Tagungen und Gremiensitzungen.
 - Ortsnamen in Slowenien und Italien: Originalname, bei bekanntem deutschem Namen diesen in Klammern dahinter, z. B. „Ljubljana (Laibach)“, „Kranj (Krainburg)“, „Tarvisio (Tarvis)“, „Gorizia (Görz)“, „Trieste (Triest)“, „Slovenj Gradec (Windischgraz)“. Ohne bekannten deutschen Namen nur den Originalnamen.
 - Kategorie: Faschingssitzungen, Kirchtage, Krampus/Perchten, Brauchtum → feste-brauchtum; Adventmärkte und Weihnachtliches → advent;
-  Schlager, Volksmusik, Blasmusik, Oberkrainer, slowenische „narodnozabavna“-Musik und Ensembles („ansambel“) → schlager-volksmusik; italienische Sagre → feste-brauchtum (bei Essen im Mittelpunkt kulinarik-wein); Theater, Oper, Lesungen, Ausstellungen, klassische Konzerte → klassik-kultur.
+  Schlager, Volksmusik, Blasmusik, Oberkrainer, slowenische „narodnozabavna“-Musik und Ensembles („ansambel“) → schlager-volksmusik; italienische Sagre → feste-brauchtum (bei Essen im Mittelpunkt kulinarik-wein); Pop, Rock, Metal, Hip-Hop → pop-rock-party; DJs, Techno, Electronic, Partys → elektronik-dj; klassische Konzerte, Oper, Chöre, Orchester → klassik-konzert; Jazz, Blues, Soul → jazz-blues; Musikfestivals → festival (zusätzlich zur Musikrichtung); Konzert ohne erkennbare Richtung → konzert; Theater, Kabarett, Lesungen, Ausstellungen → klassik-kultur.
 - unsicher = true, wenn du dir bei Datum oder Ort nicht sicher bist.
 
 Text der Seite ${seite.url}:

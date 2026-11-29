@@ -2,6 +2,7 @@ import "server-only";
 import { sql } from "./db";
 import type { EventDetail, EventFilter, EventKurz } from "./event-typ";
 import { regionenAufloesen, regionId } from "./regionen";
+import { MUSIK_IDS } from "./kategorien";
 
 type Zeile = Record<string, unknown>;
 
@@ -86,6 +87,48 @@ export async function ladeEvents(f: EventFilter): Promise<EventKurz[]> {
     ]
   );
   return (rows as Zeile[]).map(zuKurz);
+}
+
+/**
+ * Wie viele Events pro Kategorie – mit denselben Filtern wie die Liste, nur ohne Themen-Filter.
+ * Damit zeigt „Was?“ nur die Musikrichtungen, die es gerade wirklich gibt (Michis Wunsch).
+ */
+export async function zaehleKategorien(f: Omit<EventFilter, "kategorien" | "max" | "sortierung">): Promise<Record<string, number>> {
+  const reg = regionenAufloesen(f.regionen ?? []);
+  const rows = (await sql().query(
+    `WITH treffer AS (
+     SELECT e.kategorien
+       FROM events e
+      WHERE e.status <> 'verschwunden'
+        AND e.geo IS NOT NULL
+        AND ${NOCH_NICHT_VORBEI_SQL} >= $4::timestamptz
+        AND e.beginn <= $5::timestamptz
+        AND ($3::float8 IS NULL OR ST_DWithin(e.geo, ST_SetSRID(ST_MakePoint($2, $1), 4326)::geography, $3::float8 * 1000))
+        AND ($6::text[] IS NULL OR e.land = ANY($6::text[]))
+        AND (NOT $7::boolean OR e.gratis = true)
+        AND ($8::text IS NULL OR e.titel ILIKE $8 OR e.ort_name ILIKE $8 OR e.kurzbeschreibung ILIKE $8)
+        AND ($9::int IS NULL OR e.erstellt >= now() - make_interval(days => $9::int))
+        AND ($10::text[] IS NULL OR e.region = ANY($10::text[]) OR e.land <> ALL($11::text[])))
+     SELECT k AS kategorie, count(*)::int AS n FROM treffer, unnest(treffer.kategorien) AS k GROUP BY 1
+     UNION ALL
+     -- „Musik & Konzerte“ gesamt (jedes Event nur einmal, auch mit mehreren Musikrichtungen)
+     SELECT 'musik', count(*)::int FROM treffer WHERE treffer.kategorien && $12::text[]`,
+    [
+      f.lat,
+      f.lng,
+      f.radiusKm,
+      f.von,
+      f.bis,
+      f.laender?.length ? f.laender : null,
+      !!f.nurGratis,
+      suchMuster(f.suche),
+      f.neuTage ? Math.min(Math.max(Math.round(f.neuTage), 1), 30) : null,
+      reg.db.length ? reg.db : null,
+      reg.laender,
+      MUSIK_IDS,
+    ]
+  )) as { kategorie: string; n: number }[];
+  return Object.fromEntries(rows.map((r) => [r.kategorie, r.n]));
 }
 
 /**

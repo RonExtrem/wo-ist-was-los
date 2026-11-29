@@ -4,6 +4,7 @@ import { db } from "./lib/db.ts";
 import { ortSuchen, imSammelgebiet } from "./lib/geo.ts";
 import { fingerabdruck, gleichesEvent, kategorienVereinenSql, ortsWoerter } from "./lib/doppelte.ts";
 import { wienTag, wienTagesende } from "./lib/zeit.ts";
+import { kategorienVerfeinern } from "../lib/kategorien.ts";
 
 export interface SpeicherStatistik {
   neu: number;
@@ -52,6 +53,8 @@ export async function speichereEvents(
   for (const e of events) urlAnzahl.set(e.url, (urlAnzahl.get(e.url) ?? 0) + 1);
 
   for (const e of events) {
+    // Grobe Rubriken („Konzert & Bühne“, „Pop, Rock & Party“) → genaue Musikrichtung (gilt für alle Quellen und die KI)
+    e.kategorien = kategorienVerfeinern(e.kategorien, `${e.titel} ${e.beschreibung ?? ""}`);
     // Ende vor (oder gleich) Beginn ergibt keinen Sinn – sonst verschwindet das Event am eigenen Tag aus den Listen
     if (e.ende && e.ende.getTime() <= e.beginn.getTime()) e.ende = undefined;
     // Ganztägig ohne Ende läuft bis zum Abend (sonst fehlt es ab Mitternacht in „Heute“)

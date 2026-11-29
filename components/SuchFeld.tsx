@@ -3,7 +3,7 @@
 // Suchfeld der Seite „Suchen“. Antippen öffnet einen eigenen Such-Bildschirm über die ganze Höhe:
 // ab 2 Buchstaben erscheinen passende Veranstaltungen (Titel-Anfang zuerst) mit Trefferzahl.
 // Beim Scrollen der Liste geht die Tastatur weg, die Treffer bleiben. Zurück-Taste schließt die Suche.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import Link from "next/link";
 import { ArrowLeft, CalendarDays, List, LoaderCircle, MapPin, Search, X } from "lucide-react";
 import type { EventKurz } from "@/lib/event-typ";
@@ -44,6 +44,8 @@ export function SuchFeld({
   lng,
   radius,
   filter,
+  zusatz,
+  kopfRef,
 }: {
   /** Aktuell angewendeter Suchbegriff */
   wert: string;
@@ -54,6 +56,10 @@ export function SuchFeld({
   radius: number | "alle";
   /** Aktive Filter der Liste – die Vorschläge zählen mit denselben, damit „N Treffer" zur Liste passt */
   filter?: { kat: string[]; land: string[]; region: string[]; gratis: boolean; neu: number };
+  /** Läuft unter dem Suchfeld mit (z. B. Zeile „Deine Auswahl“) */
+  zusatz?: ReactNode;
+  /** Der mitlaufende Kopf (zum Messen seiner Höhe) */
+  kopfRef?: Ref<HTMLDivElement>;
 }) {
   const [text, setText] = useState(wert);
   const [offen, setOffen] = useState(false);
@@ -157,6 +163,7 @@ export function SuchFeld({
 
   return (
     <div
+      ref={kopfRef}
       className={
         offen
           ? "fixed inset-0 z-[60] flex flex-col bg-background"
@@ -219,6 +226,7 @@ export function SuchFeld({
           </label>
         </form>
       </div>
+      {!offen && zusatz}
 
       {offen && (
         <div

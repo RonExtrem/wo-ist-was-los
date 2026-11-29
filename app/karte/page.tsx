@@ -26,8 +26,8 @@ import { KartenAnsicht } from "@/components/KartenAnsicht";
 import { EventKarte } from "@/components/EventKarte";
 import { OrtSuche } from "@/components/StartpunktWahl";
 import { zeitfenster } from "@/lib/datum";
-import { KATEGORIEN } from "@/lib/kategorien";
-import { KATEGORIE_ICON } from "@/components/KategorieBild";
+import { KATEGORIEN, istMusik } from "@/lib/kategorien";
+import { ThemenWahl } from "@/components/ThemenWahl";
 import { imSuchgebiet } from "@/lib/suchgebiet";
 import { termineZusammenfassenInReihenfolge } from "@/lib/client/termine-gruppieren";
 
@@ -255,6 +255,11 @@ function KartenInhalt() {
         zahl.set(k, (zahl.get(k) ?? 0) + 1);
     return KATEGORIEN.map((k) => ({ ...k, anzahl: zahl.get(k.id) ?? 0 }));
   }, [alle]);
+  const themenZahlen = useMemo(() => {
+    const z: Record<string, number> = Object.fromEntries(vorhandene.map((k) => [k.id, k.anzahl]));
+    z.musik = alle.filter((e) => e.kategorien.some(istMusik)).length;
+    return z;
+  }, [vorhandene, alle]);
   const liste = useMemo(
     () =>
       kategorien.length
@@ -262,12 +267,6 @@ function KartenInhalt() {
         : alle,
     [alle, kategorien],
   );
-  const kategorieUmschalten = (id: string) => {
-    listeSchliessen();
-    setKategorien((jetzt) =>
-      jetzt.includes(id) ? jetzt.filter((k) => k !== id) : [...jetzt, id],
-    );
-  };
   const gewaehlt = useMemo(() => {
     const ids = new Set(auswahl);
     return liste
@@ -742,48 +741,15 @@ function KartenInhalt() {
           </div>
         }
       >
-        <ul className="flex flex-col gap-1">
-          {vorhandene.map((k) => {
-            const Icon = KATEGORIE_ICON[k.id];
-            const an = kategorien.includes(k.id);
-            return (
-              <li key={k.id}>
-                <button
-                  type="button"
-                  role="checkbox"
-                  aria-checked={an}
-                  className={zeile}
-                  onClick={() => kategorieUmschalten(k.id)}
-                >
-                  <span
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
-                    style={{
-                      background: an
-                        ? k.farbe
-                        : `color-mix(in oklab, ${k.farbe} 15%, transparent)`,
-                    }}
-                  >
-                    {Icon && (
-                      <Icon
-                        className="h-5 w-5"
-                        style={{ color: an ? "#fff" : k.farbe }}
-                      />
-                    )}
-                  </span>
-                  <span className={`flex-1 ${k.anzahl === 0 && !an ? "text-gedaempft" : ""}`}>{k.name}</span>
-                  <span className="text-[0.95rem] font-normal text-gedaempft">
-                    {k.anzahl}
-                  </span>
-                  <span
-                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border-2 ${an ? "border-see bg-see text-white" : "border-linie"}`}
-                  >
-                    {an && <Check className="h-5 w-5" />}
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+        {/* Gleiche Themenwahl wie bei „Suchen“: Musik als Gruppe, Unterarten nur, wenn es welche gibt */}
+        <ThemenWahl
+          gewaehlt={kategorien}
+          aendern={(neu) => {
+            listeSchliessen();
+            setKategorien(neu);
+          }}
+          zahlen={themenZahlen}
+        />
       </UntenBlatt>
     </>
   );

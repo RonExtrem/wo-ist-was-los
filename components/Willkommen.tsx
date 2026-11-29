@@ -7,8 +7,7 @@ import { Bell, Check, ChevronLeft, House, LoaderCircle, LocateFixed, MapPin, Sea
 import { useApp } from "@/lib/client/app-zustand";
 import { tourStarten } from "@/lib/client/tour";
 import { pushEinschalten, pushStatus, type PushStatus } from "@/lib/client/push";
-import { KATEGORIEN } from "@/lib/kategorien";
-import { KATEGORIE_ICON } from "@/components/KategorieBild";
+import { ThemenWahl } from "@/components/ThemenWahl";
 import { Uebertragung } from "@/app/einstellungen/Uebertragung";
 
 interface Ort {
@@ -167,41 +166,12 @@ function Assistent() {
               <>
                 <h1 className="mt-6 font-titel text-[2.2rem] leading-tight">Was interessiert dich?</h1>
                 <p className="mt-2 text-lg text-gedaempft">Tipp alles an, was dir gefällt. Das kommt dann unter „Für dich“. Du kannst es jederzeit ändern.</p>
-                <ul className="mt-5 grid grid-cols-1 gap-2 min-[480px]:grid-cols-2">
-                  {KATEGORIEN.map((k) => {
-                    const Icon = KATEGORIE_ICON[k.id];
-                    const an = interessen.includes(k.id);
-                    return (
-                      <li key={k.id}>
-                        <button
-                          type="button"
-                          role="checkbox"
-                          aria-checked={an}
-                          onClick={() => setInteressen((alt) => (an ? alt.filter((x) => x !== k.id) : [...alt, k.id]))}
-                          className={`flex min-h-14 w-full items-center gap-3 rounded-2xl px-3 text-left text-lg font-semibold ring-1 transition-colors ${
-                            an ? "bg-see-zart ring-see" : "bg-flaeche ring-linie"
-                          }`}
-                        >
-                          <span
-                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
-                            style={{ background: an ? k.farbe : `color-mix(in oklab, ${k.farbe} 15%, transparent)` }}
-                          >
-                            <Icon className="h-5 w-5" style={{ color: an ? "#fff" : k.farbe }} />
-                          </span>
-                          <span className="min-w-0 flex-1 leading-tight">{k.name}</span>
-                          <span
-                            className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border-2 ${an ? "border-see bg-see text-white" : "border-linie"}`}
-                          >
-                            {an && <Check className="h-5 w-5" />}
-                          </span>
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
+                <div className="mt-5">
+                  <ThemenWahl gewaehlt={interessen} aendern={setInteressen} ohneSonstiges />
+                </div>
                 <div className="sticky bottom-0 mt-auto bg-gradient-to-t from-background via-background to-transparent pb-1 pt-6">
                   <button type="button" className={knopf} onClick={() => setSchritt(3)}>
-                    {interessen.length ? `Weiter (${interessen.length} gewählt)` : "Ohne Auswahl weiter"}
+                    {interessen.length ? "Weiter" : "Ohne Auswahl weiter"}
                   </button>
                 </div>
               </>

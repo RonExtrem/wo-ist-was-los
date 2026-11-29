@@ -90,8 +90,13 @@ export const TOUR: TourSchritt[] = [
   {
     seite: "/suchen",
     ziel: '[data-tour="wann"]',
-    titel: "Wann?",
-    text: "Der Zeitraum: heute & morgen, Wochenende oder länger.",
+    titel: "Wo? · Wann? · Wie weit? · Was?",
+    text: (
+      <>
+        Vier Kacheln – jede zeigt, was gerade gewählt ist. Antippen klappt die Auswahl auf. <strong>Wann?</strong> ist der Zeitraum:
+        heute & morgen, Wochenende oder länger.
+      </>
+    ),
   },
   {
     seite: "/suchen",
@@ -99,7 +104,7 @@ export const TOUR: TourSchritt[] = [
     titel: "Wie weit?",
     text: (
       <>
-        Wie weit du fahren magst – von <strong>„Nur im Ort“</strong> bis „Alle“. Oben bei <strong>„Wo?“</strong> wählst du dazu einen Ort oder
+        Wie weit du fahren magst – von <strong>„Nur im Ort“</strong> bis „Alle“. Bei <strong>„Wo?“</strong> wählst du dazu einen Ort oder
         eine Postleitzahl, z. B. Klagenfurt.
       </>
     ),
@@ -110,8 +115,9 @@ export const TOUR: TourSchritt[] = [
     titel: "Genauer eingrenzen",
     text: (
       <>
-        <strong>Themen</strong>: z. B. nur Advent. <strong>Land & Bundesland</strong>: Österreich antippen, dann z. B. nur Kärnten und
-        Steiermark – oder ganz Österreich. Und <strong>„Nur gratis“</strong>.
+        Bei <strong>„Was?“</strong> wählst du Themen, z. B. <strong>Musik & Konzerte</strong> – darunter nur die Richtungen, die es gerade
+        gibt (Schlager, Rock, DJ …). Darunter: <strong>Bundesland</strong> (auch Land) und <strong>„Nur gratis“</strong>. Beim Runterscrollen
+        steht oben immer, was du gewählt hast.
       </>
     ),
   },

@@ -1,4 +1,4 @@
-import { Store, Music, PartyPopper, Wine, Gift, Guitar, Drama, Trophy, Baby, Car, Mountain, Sparkles, type LucideIcon } from "lucide-react";
+import { Store, Music, PartyPopper, Wine, Gift, Guitar, Drama, Trophy, Baby, Car, Mountain, Sparkles, Disc3, Piano, MicVocal, Tent, Mic2, type LucideIcon } from "lucide-react";
 import { KATEGORIEN } from "@/lib/kategorien";
 
 export const KATEGORIE_ICON: Record<string, LucideIcon> = {
@@ -8,6 +8,11 @@ export const KATEGORIE_ICON: Record<string, LucideIcon> = {
   "kulinarik-wein": Wine,
   advent: Gift,
   "pop-rock-party": Guitar,
+  "elektronik-dj": Disc3,
+  "klassik-konzert": Piano,
+  "jazz-blues": MicVocal,
+  festival: Tent,
+  konzert: Mic2,
   "klassik-kultur": Drama,
   sport: Trophy,
   "familie-kinder": Baby,

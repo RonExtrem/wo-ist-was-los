@@ -9,8 +9,7 @@ import { AnsichtWahl } from "@/components/EventListe";
 import { Benachrichtigungen, Schalter } from "./Benachrichtigungen";
 import { Uebertragung } from "./Uebertragung";
 import Link from "next/link";
-import { KATEGORIE_ICON } from "@/components/KategorieBild";
-import { KATEGORIEN } from "@/lib/kategorien";
+import { ThemenWahl } from "@/components/ThemenWahl";
 import { ZurueckKnopf } from "../event/[id]/DetailAktionen";
 
 function Karte({ titel, text, children }: { titel: string; text?: string; children: React.ReactNode }) {
@@ -43,8 +42,6 @@ export default function Einstellungen() {
   const { einstellungen: e, setzeEinstellungen } = useApp();
   const [ortWahl, setOrtWahl] = useState(false);
 
-  const interesseUmschalten = (id: string) =>
-    setzeEinstellungen({ interessen: e.interessen.includes(id) ? e.interessen.filter((x) => x !== id) : [...e.interessen, id] });
 
   return (
     <main className="mx-auto w-full max-w-xl flex-1 px-5 pt-[calc(env(safe-area-inset-top)+1rem)]">
@@ -107,18 +104,7 @@ export default function Einstellungen() {
       </Karte>
 
       <Karte titel="Was interessiert dich?" text="Diese Themen erscheinen unter „Für dich“.">
-        <div className="flex flex-wrap gap-2">
-          {KATEGORIEN.map((k) => {
-            const Icon = KATEGORIE_ICON[k.id];
-            const an = e.interessen.includes(k.id);
-            return (
-              <Auswahl key={k.id} an={an} onClick={() => interesseUmschalten(k.id)}>
-                {!an && <Icon className="h-5 w-5" style={{ color: k.farbe }} />}
-                {k.name}
-              </Auswahl>
-            );
-          })}
-        </div>
+        <ThemenWahl gewaehlt={e.interessen} aendern={(neu) => setzeEinstellungen({ interessen: neu })} ohneSonstiges />
       </Karte>
 
       <Karte titel="Benachrichtigungen" text="Erinnerungen und Tipps direkt aufs Handy.">
