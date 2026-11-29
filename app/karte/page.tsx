@@ -2,7 +2,7 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { motion, AnimatePresence } from "motion/react";
+import { UntenBlatt } from "@/components/UntenBlatt";
 import {
   LoaderCircle,
   X,
@@ -103,68 +103,6 @@ function AuswahlKnopf({
       {children}
       <ChevronDown className="h-4 w-4 shrink-0 opacity-70" />
     </button>
-  );
-}
-
-/** Fenster von unten (eigener Dialog, keine Browser-Popups). */
-function UntenBlatt({
-  offen,
-  titel,
-  schliessen,
-  children,
-  fuss,
-}: {
-  offen: boolean;
-  titel: string;
-  schliessen: () => void;
-  children: React.ReactNode;
-  fuss?: React.ReactNode;
-}) {
-  return (
-    <AnimatePresence>
-      {offen && (
-        <motion.div
-          className="fixed inset-0 z-50 flex items-end justify-center"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-        >
-          <button
-            type="button"
-            aria-label="Schließen"
-            className="absolute inset-0 bg-black/45"
-            onClick={schliessen}
-          />
-          <motion.div
-            role="dialog"
-            aria-modal="true"
-            aria-label={titel}
-            initial={{ y: "100%" }}
-            animate={{ y: 0 }}
-            exit={{ y: "100%" }}
-            transition={{ type: "spring", stiffness: 380, damping: 36 }}
-            className="relative flex max-h-[85vh] w-full max-w-xl flex-col rounded-t-[2rem] bg-flaeche p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-foreground shadow-2xl"
-          >
-            <div className="mx-auto mb-4 h-1.5 w-12 shrink-0 rounded-full bg-linie" />
-            <div className="flex shrink-0 items-center justify-between">
-              <h2 className="font-titel text-2xl">{titel}</h2>
-              <button
-                type="button"
-                onClick={schliessen}
-                aria-label="Schließen"
-                className="flex h-12 w-12 items-center justify-center rounded-full bg-flaeche-2"
-              >
-                <X className="h-6 w-6" />
-              </button>
-            </div>
-            <div className="mt-3 min-h-0 flex-1 overflow-y-auto">
-              {children}
-            </div>
-            {fuss && <div className="mt-3 shrink-0">{fuss}</div>}
-          </motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>
   );
 }
 

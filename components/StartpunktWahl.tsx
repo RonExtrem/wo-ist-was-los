@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "motion/react";
 import { House, LocateFixed, MapPin, Search, X, LoaderCircle } from "lucide-react";
 import { useApp } from "@/lib/client/app-zustand";
@@ -117,6 +118,12 @@ export function OrtSuche({
   const [treffer, setTreffer] = useState<OrtTreffer[]>([]);
   const [laedt, setLaedt] = useState(false);
   const eingabe = useRef<HTMLInputElement>(null);
+  // Erst im Browser zeichnen (beim Server-Rendern gibt es kein document.body)
+  const imBrowser = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false
+  );
   // Orte in der Nähe des Wohnorts zuerst vorschlagen
   const { einstellungen } = useApp();
   const naehe = { lat: einstellungen.lat, lng: einstellungen.lng };
@@ -157,10 +164,12 @@ export function OrtSuche({
     };
   }, [text, genug, naehe.lat, naehe.lng]);
 
-  return (
+  // Per Portal in den <body>: geht so auch über einem anderen Fenster von unten (z. B. „Deine Suche“) richtig auf
+  if (!imBrowser) return null;
+  return createPortal(
     <AnimatePresence>
       {offen && (
-        <motion.div className="fixed inset-0 z-50 flex items-end justify-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+        <motion.div className="fixed inset-0 z-[60] flex items-end justify-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
           <button type="button" aria-label="Schließen" className="absolute inset-0 bg-black/45" onClick={zu} />
           <motion.div
             role="dialog"
@@ -215,6 +224,7 @@ export function OrtSuche({
           </motion.div>
         </motion.div>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 }

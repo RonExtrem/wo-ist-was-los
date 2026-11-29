@@ -93,8 +93,8 @@ export const TOUR: TourSchritt[] = [
     titel: "Wo? · Wann? · Wie weit? · Was?",
     text: (
       <>
-        Vier Kacheln – jede zeigt, was gerade gewählt ist. Antippen klappt die Auswahl auf. <strong>Wann?</strong> ist der Zeitraum:
-        heute & morgen, Wochenende oder länger.
+        Vier Kacheln – jede zeigt, was gerade gewählt ist. Antippen öffnet unten das Fenster <strong>„Deine Suche“</strong>, dort ist alles
+        an einem Ort. <strong>Wann?</strong> ist der Zeitraum: heute & morgen, Wochenende oder länger.
       </>
     ),
   },
@@ -104,8 +104,8 @@ export const TOUR: TourSchritt[] = [
     titel: "Wie weit?",
     text: (
       <>
-        Wie weit du fahren magst – von <strong>„Nur im Ort“</strong> bis „Alle“. Bei <strong>„Wo?“</strong> wählst du dazu einen Ort oder
-        eine Postleitzahl, z. B. Klagenfurt.
+        Wie weit du fahren magst – von <strong>„Nur im Ort“</strong> bis „Alle“, oder gleich ein ganzes <strong>Bundesland</strong>. Bei{" "}
+        <strong>„Wo?“</strong> wählst du dazu einen Ort oder eine Postleitzahl, z. B. Klagenfurt.
       </>
     ),
   },
@@ -115,9 +115,9 @@ export const TOUR: TourSchritt[] = [
     titel: "Genauer eingrenzen",
     text: (
       <>
-        Bei <strong>„Was?“</strong> wählst du Themen, z. B. <strong>Musik & Konzerte</strong> – darunter nur die Richtungen, die es gerade
-        gibt (Schlager, Rock, DJ …). Darunter: <strong>Bundesland</strong> (auch Land) und <strong>„Nur gratis“</strong>. Beim Runterscrollen
-        steht oben immer, was du gewählt hast.
+        Bei <strong>„Was?“</strong> wählst du Themen, z. B. <strong>Musik & Konzerte</strong> – mit „Nach Richtung wählen“ auch nur
+        Schlager, Rock, DJ … Unten im Fenster zeigt der große Knopf, wie viele Veranstaltungen passen. Beim Runterscrollen steht oben
+        immer, was du gewählt hast.
       </>
     ),
   },

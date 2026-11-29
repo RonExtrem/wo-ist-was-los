@@ -5,7 +5,7 @@ import { useApp, type Ansicht } from "@/lib/client/app-zustand";
 import type { EventKurz } from "@/lib/event-typ";
 import { EventKarte } from "./EventKarte";
 
-const ANSICHTEN: { id: Ansicht; text: string; Icon: typeof List }[] = [
+export const ANSICHTEN: { id: Ansicht; text: string; Icon: typeof List }[] = [
   { id: "gross", text: "Groß", Icon: GalleryVertical },
   { id: "kacheln", text: "Kacheln", Icon: LayoutGrid },
   { id: "liste", text: "Liste", Icon: List },

@@ -3,15 +3,31 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { CalendarDays, ChevronDown, Globe, LoaderCircle, MapPin, MoveHorizontal, Pencil, RotateCcw, Shapes, Sparkles, X } from "lucide-react";
+import {
+  CalendarDays,
+  Check,
+  ChevronDown,
+  Globe,
+  LayoutGrid,
+  LoaderCircle,
+  MapPin,
+  MoveHorizontal,
+  Pencil,
+  RotateCcw,
+  Shapes,
+  Sparkles,
+  Tag,
+  X,
+} from "lucide-react";
 import { useApp } from "@/lib/client/app-zustand";
 import { useEvents } from "@/lib/client/use-events";
 import { useStunde } from "@/lib/client/use-stunde";
 import { aufStunde, useZahlen } from "@/lib/client/use-zahlen";
-import { AnsichtWahl, EventListe } from "@/components/EventListe";
+import { ANSICHTEN, AnsichtWahl, EventListe } from "@/components/EventListe";
 import { StartpunktWahl } from "@/components/StartpunktWahl";
 import { SuchFeld } from "@/components/SuchFeld";
 import { ThemenWahl } from "@/components/ThemenWahl";
+import { UntenBlatt } from "@/components/UntenBlatt";
 import { KATEGORIEN, MUSIK_GRUPPE, MUSIK_IDS, istMusik } from "@/lib/kategorien";
 import { LAENDER, type EventKurz } from "@/lib/event-typ";
 import { REGIONEN, landVonRegion } from "@/lib/regionen";
@@ -29,7 +45,7 @@ const ZEITEN = [
 type ZeitId = (typeof ZEITEN)[number]["id"];
 // „5“ = „Nur im Ort“: was in Klagenfurt, Villach … selbst los ist (Ort oben unter „Wo?“ wählen)
 const UMKREISE = ["5", "10", "25", "50", "75", "100", "150", "alle"] as const;
-/** Bei „Nächste zuerst“: Liste in Entfernungs-Abschnitte teilen statt nach Tagen */
+/** Bei „Nach Entfernung“: Liste in Entfernungs-Abschnitte teilen statt nach Tagen */
 const ABSTAENDE = [
   { bis: 5, titel: "Bis 5 km" },
   { bis: 10, titel: "5 bis 10 km" },
@@ -40,28 +56,26 @@ const ABSTAENDE = [
 ];
 /** Höchstens so viele Veranstaltungen in der Liste (darüber: Hinweis zum Eingrenzen) */
 const MAX_LISTE = 500;
+/** Diese Angaben in der Adresse setzt „Zurücksetzen“ zurück */
+const FILTER_PARAMETER = ["kat", "land", "region", "gratis", "radius", "zeit"];
 
-/** Kleine Zahl im Chip (wie viele Veranstaltungen) – 0 bleibt sichtbar, aber blass */
+/** Die Bereiche im Fenster „Deine Suche“ – Farben wie bei den Kacheln */
+type AbschnittId = "wo" | "wann" | "weit" | "was" | "darstellung";
+const FARBE: Record<AbschnittId, string> = {
+  wo: "var(--see)",
+  wann: "var(--abendsonne)",
+  weit: "var(--laerche)",
+  was: "#7C3AED",
+  darstellung: "var(--gedaempft)",
+};
+
+/** Kleine Zahl im Knopf (wie viele Veranstaltungen) – 0 bleibt sichtbar, aber blass */
 function Zahl({ n, an }: { n: number | undefined; an: boolean }) {
   if (n == null) return null;
-  return <span className={`text-[0.85rem] font-bold ${an ? "text-white/85" : n === 0 ? "text-gedaempft/60" : "text-gedaempft"}`}>{n}</span>;
-}
-
-/** Knopf, der einen Filter-Bereich auf- und zuklappt */
-function Klapper({ offen, onClick, icon: Icon, text, anzahl }: { offen: boolean; onClick: () => void; icon: typeof MapPin; text: string; anzahl: number }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-expanded={offen}
-      className={`flex min-h-12 items-center gap-2 rounded-full px-4 font-semibold ring-1 transition-colors ${
-        offen ? "bg-see-zart text-see ring-see" : "bg-flaeche ring-linie hover:bg-see-zart"
-      }`}
-    >
-      <Icon className="h-5 w-5" /> {text}
-      {anzahl > 0 && <span className="rounded-full bg-see px-2 text-[0.85rem] text-white">{anzahl}</span>}
-      <ChevronDown className={`h-4 w-4 transition-transform ${offen ? "rotate-180" : ""}`} />
-    </button>
+    <span className={`text-[0.85rem] font-bold tabular-nums ${an ? "text-white/85" : n === 0 ? "text-gedaempft/60" : "text-gedaempft"}`}>
+      {n.toLocaleString("de-AT")}
+    </span>
   );
 }
 
@@ -75,14 +89,50 @@ function Chip({ an, onClick, children }: { an: boolean; onClick: () => void; chi
         an ? "bg-see text-white shadow" : "bg-flaeche text-foreground ring-1 ring-linie hover:bg-see-zart"
       }`}
     >
+      {an && <Check aria-hidden className="-ml-1 h-4 w-4" />}
       {children}
     </button>
   );
 }
 
-/** Eine der vier großen Kacheln „Wo? · Wann? · Wie weit? · Was?“ – zeigt die aktuelle Wahl, Antippen klappt auf */
+/** Schalter-Zeile (an/aus) – z. B. „Nur gratis“, „Mehrere Termine zusammenfassen“ */
+function Schalter({
+  an,
+  onClick,
+  icon: Icon,
+  farbe,
+  text,
+  unten,
+}: {
+  an: boolean;
+  onClick: () => void;
+  icon: typeof MapPin;
+  farbe: string;
+  text: string;
+  unten?: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={an}
+      onClick={onClick}
+      className="flex min-h-14 w-full items-center gap-3 rounded-2xl bg-flaeche-2 px-3 text-left ring-1 ring-linie"
+    >
+      <Icon aria-hidden className="h-5 w-5 shrink-0" style={{ color: farbe }} />
+      <span className="min-w-0 flex-1 text-[0.95rem] font-semibold">
+        {text}
+        {unten && <span className="block text-[0.85rem] font-normal text-gedaempft">{unten}</span>}
+      </span>
+      <span aria-hidden className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${an ? "bg-see" : "bg-linie"}`}>
+        <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ${an ? "left-6" : "left-1"}`} />
+      </span>
+    </button>
+  );
+}
+
+/** Eine der vier Kacheln „Wo? · Wann? · Wie weit? · Was?“ – zeigt die aktuelle Wahl, Antippen öffnet „Deine Suche“ */
 function Kachel({
-  offen,
   onClick,
   icon: Icon,
   farbe,
@@ -90,7 +140,6 @@ function Kachel({
   wert,
   tour,
 }: {
-  offen: boolean;
   onClick: () => void;
   icon: typeof MapPin;
   farbe: string;
@@ -103,29 +152,72 @@ function Kachel({
       type="button"
       data-tour={tour}
       onClick={onClick}
-      aria-expanded={offen}
-      className={`relative flex min-h-[5.25rem] flex-col justify-between gap-1 overflow-hidden rounded-3xl p-3 text-left transition-all ${
-        offen ? "shadow-karte ring-2" : "shadow-sm ring-1 ring-linie active:scale-[0.98]"
-      }`}
-      style={
-        offen
-          ? { background: `color-mix(in oklab, ${farbe} 14%, var(--flaeche))`, ["--tw-ring-color" as string]: farbe }
-          : { background: `linear-gradient(150deg, color-mix(in oklab, ${farbe} 10%, var(--flaeche)) 0%, var(--flaeche) 70%)` }
-      }
+      aria-haspopup="dialog"
+      className="flex min-h-[4.25rem] flex-col justify-between gap-0.5 rounded-3xl px-3 py-2.5 text-left shadow-sm ring-1 ring-linie transition-transform active:scale-[0.98]"
+      style={{ background: `linear-gradient(150deg, color-mix(in oklab, ${farbe} 10%, var(--flaeche)) 0%, var(--flaeche) 70%)` }}
     >
-      <span className="flex items-center gap-2">
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-white shadow-sm" style={{ background: farbe }}>
-          <Icon aria-hidden className="h-[1.1rem] w-[1.1rem]" />
+      <span className="flex items-center gap-1.5">
+        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-white" style={{ background: farbe }}>
+          <Icon aria-hidden className="h-[0.95rem] w-[0.95rem]" />
         </span>
-        <span className="min-w-0 flex-1 whitespace-nowrap text-[0.95rem] font-bold" style={{ color: farbe }}>
+        <span className="min-w-0 flex-1 whitespace-nowrap text-[0.9rem] font-bold" style={{ color: farbe }}>
           {frage}
         </span>
+        <ChevronDown aria-hidden className="h-4 w-4 shrink-0 text-gedaempft" />
       </span>
-      <span className="flex items-end gap-1">
-        <span className="line-clamp-2 min-w-0 flex-1 text-[1.05rem] font-semibold leading-snug [overflow-wrap:anywhere]">{wert}</span>
-        <ChevronDown aria-hidden className={`mb-0.5 h-5 w-5 shrink-0 text-gedaempft transition-transform ${offen ? "rotate-180" : ""}`} />
-      </span>
+      <span className="line-clamp-2 text-[1rem] font-semibold leading-snug [overflow-wrap:anywhere]">{wert}</span>
     </button>
+  );
+}
+
+/** Ein aufklappbarer Bereich im Fenster „Deine Suche“: Kopf zeigt Frage + aktuelle Wahl, nur einer ist offen */
+function Abschnitt({
+  id,
+  offen,
+  umklappen,
+  icon: Icon,
+  frage,
+  wert,
+  children,
+}: {
+  id: AbschnittId;
+  offen: boolean;
+  umklappen: () => void;
+  icon: typeof MapPin;
+  frage: string;
+  wert: string;
+  children: React.ReactNode;
+}) {
+  const farbe = FARBE[id];
+  return (
+    <section data-abschnitt={id} className="border-b border-linie last:border-b-0">
+      <button type="button" aria-expanded={offen} onClick={umklappen} className="flex min-h-16 w-full items-center gap-3 py-2 text-left">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl text-white shadow-sm" style={{ background: farbe }}>
+          <Icon aria-hidden className="h-5 w-5" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[0.9rem] font-bold leading-tight" style={{ color: farbe }}>
+            {frage}
+          </span>
+          <span className="block text-[1.05rem] font-semibold leading-snug [overflow-wrap:anywhere]">{wert}</span>
+        </span>
+        <ChevronDown aria-hidden className={`h-6 w-6 shrink-0 text-gedaempft transition-transform ${offen ? "rotate-180" : ""}`} />
+      </button>
+      <AnimatePresence initial={false}>
+        {offen && (
+          <motion.div
+            key="inhalt"
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, transition: { duration: 0.1 } }}
+            transition={{ duration: 0.18 }}
+            className="pb-4"
+          >
+            {children}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </section>
   );
 }
 
@@ -134,8 +226,12 @@ export function SuchSeite() {
   const params = useSearchParams();
   const router = useRouter();
   const pfad = usePathname();
-  const [offen, setOffen] = useState<"wo" | "wann" | "weit" | "was" | "land" | null>(null);
-  const auf = (bereich: NonNullable<typeof offen>) => setOffen((o) => (o === bereich ? null : bereich));
+
+  // Fenster „Deine Suche“: welcher Bereich offen ist (immer nur einer) und welches Land die Bundesländer zeigt
+  const [fenster, setFenster] = useState(false);
+  const [abschnitt, setAbschnitt] = useState<AbschnittId | null>(null);
+  const [landAuf, setLandAuf] = useState<string | null>(null);
+  const inhalt = useRef<HTMLDivElement>(null);
 
   // Filter stehen in der Adresse → „Alle“-Links der Startseite funktionieren, Zurück-Knopf auch
   const zeit = (ZEITEN.find((z) => z.id === params.get("zeit"))?.id ?? "monat") as ZeitId;
@@ -161,10 +257,8 @@ export function SuchSeite() {
     }
     router.replace(`${pfad}?${neu}`, { scroll: false });
   };
-  const umschalten = (feld: "kat" | "land" | "region", wert: string) => {
-    const liste = (new URLSearchParams(window.location.search).get(feld) ?? "").split(",").filter(Boolean);
-    return (liste.includes(wert) ? liste.filter((x) => x !== wert) : [...liste, wert]).join(",");
-  };
+  /** Liste aus der aktuellen Adresse (nicht aus dem letzten Zeichnen – schnelle Tipps hintereinander) */
+  const ausAdresse = (feld: string) => (new URLSearchParams(window.location.search).get(feld) ?? "").split(",").filter(Boolean);
 
   const stunde = useStunde(); // rechnet den Zeitraum neu, wenn die App über Nacht offen blieb
   const abfrage = useMemo(() => {
@@ -188,10 +282,10 @@ export function SuchSeite() {
   }, [bereit, stunde, startpunkt.lat, startpunkt.lng, zeit, radius, kat, land, region, gratis, q, neu, sort]);
   const { events, fehler, laedt } = useEvents(abfrage);
 
-  // Zahlen pro Land (im Umkreis – so viele zeigt die Liste nach dem Antippen) und Bundesland (ganzes Bundesland),
-  // nur wenn „Land & Bundesland" offen ist. Auf die Stunde gerundet, sonst springen die Knöpfe bei jedem Antippen.
+  // Zahlen pro Land und Bundesland – ganzes Land/Bundesland (die ersetzen den Umkreis), nur wenn „Wie weit?“ offen ist.
+  // Auf die Stunde gerundet, sonst springen die Knöpfe bei jedem Antippen.
   const z = useZahlen(
-    offen === "land" && abfrage
+    fenster && abschnitt === "weit" && abfrage
       ? {
           von: aufStunde(abfrage.von),
           bis: aufStunde(abfrage.bis),
@@ -199,14 +293,13 @@ export function SuchSeite() {
           gratis: gratis ? "1" : "",
           q,
           neu: neu ? String(neu) : "",
-          ...(abfrage.radius === "alle" ? {} : { lat: String(abfrage.lat), lng: String(abfrage.lng), radius: String(abfrage.radius) }),
         }
       : null
   );
 
   // Treffer pro Thema (mit allen übrigen Filtern) – nur wenn „Was?“ offen ist
   const themenZahlen = useZahlen(
-    offen === "was" && abfrage
+    fenster && abschnitt === "was" && abfrage
       ? {
           lat: String(abfrage.lat),
           lng: String(abfrage.lng),
@@ -223,27 +316,71 @@ export function SuchSeite() {
     "/api/kategorien"
   );
 
-  const landUmschalten = (id: string) => {
-    const neuLand = umschalten("land", id);
-    // Land abgewählt → seine Bundesländer auch weg
-    const neuRegion = neuLand.split(",").includes(id) ? regionText : region.filter((r) => landVonRegion(r) !== id).join(",");
-    setze({ land: neuLand || null, region: neuRegion || null });
+  // ── Land & Bundesland (ersetzen den Umkreis, wie bei Willhaben) ──
+  // Ein Bundesland braucht sein Land in „land“ – sonst kämen die anderen Länder ungefiltert mit (siehe events-server)
+  const ganzesLandUmschalten = (l: string) => {
+    const laender = ausAdresse("land");
+    const regionen = ausAdresse("region");
+    const eigene = regionen.filter((r) => landVonRegion(r) === l);
+    if (laender.includes(l) && eigene.length === 0) {
+      const rest = laender.filter((x) => x !== l);
+      setze({ land: rest.join(",") || null, radius: rest.length || regionen.length ? "alle" : null });
+    } else {
+      setze({ land: [...new Set([...laender, l])].join(","), region: regionen.filter((r) => landVonRegion(r) !== l).join(",") || null, radius: "alle" });
+    }
   };
-  // Ein Bundesland ersetzt den Umkreis (wie bei Willhaben): es wird das ganze Bundesland gezeigt
-  const regionUmschalten = (id: string) => setze({ region: umschalten("region", id) || null, radius: "alle" });
-  const ganzesLand = (l: string) => setze({ region: region.filter((r) => landVonRegion(r) !== l).join(",") || null });
+  const regionUmschalten = (id: string) => {
+    const l = landVonRegion(id);
+    if (!l) return;
+    let laender = ausAdresse("land");
+    let regionen = ausAdresse("region");
+    if (regionen.includes(id)) {
+      regionen = regionen.filter((x) => x !== id);
+      // Letztes Bundesland dieses Landes abgewählt → Land auch weg
+      if (!regionen.some((r) => landVonRegion(r) === l)) laender = laender.filter((x) => x !== l);
+    } else {
+      regionen = [...regionen, id];
+      if (!laender.includes(l)) laender = [...laender, l];
+    }
+    setze({ region: regionen.join(",") || null, land: laender.join(",") || null, radius: regionen.length || laender.length ? "alle" : null });
+  };
+
+  // Fenster öffnen – direkt beim angetippten Bereich; bei „Wie weit?“ ist das gewählte Land gleich aufgeklappt
+  const erstesLand = landVonRegion(region[0] ?? "") ?? land.find((l) => REGIONEN[l]) ?? null;
+  const oeffnen = (a: AbschnittId | null) => {
+    setAbschnitt(a);
+    if (a === "weit") setLandAuf(erstesLand);
+    setFenster(true);
+  };
+  const umklappen = (a: AbschnittId) => {
+    if (a === "weit" && abschnitt !== "weit") setLandAuf(erstesLand);
+    setAbschnitt((o) => (o === a ? null : a));
+  };
+  // Geöffneten Bereich im Fenster nach oben holen, wenn er zu weit unten (oder schon oben weg) ist –
+  // nur das Fenster scrollt, nie die Seite. Steht er weit genug oben, bleiben die anderen Bereiche darüber sichtbar.
+  useEffect(() => {
+    if (!fenster || !abschnitt) return;
+    const t = requestAnimationFrame(() => {
+      const box = inhalt.current;
+      const el = box?.querySelector(`[data-abschnitt="${abschnitt}"]`);
+      if (!box || !el) return;
+      const abstand = el.getBoundingClientRect().top - box.getBoundingClientRect().top;
+      if (abstand < -4 || abstand > box.clientHeight * 0.45) box.scrollTo({ top: box.scrollTop + abstand, behavior: "smooth" });
+    });
+    return () => cancelAnimationFrame(t);
+  }, [fenster, abschnitt]);
 
   // Gleiche Veranstaltung an mehreren Tagen → eine Karte mit „+N weitere Termine“ (abschaltbar)
   const zusammenfassen = einstellungen.termineZusammenfassen !== false;
   const { liste: sichtbar, weitere } = useMemo(() => {
     if (!events) return { liste: [] as EventKurz[], weitere: new Map<string, EventKurz[]>() };
     if (!zusammenfassen) return { liste: events, weitere: new Map<string, EventKurz[]>() };
-    // Reihenfolge der Serverliste beibehalten (bei „Nächste zuerst“ = Entfernung), sichtbar bleibt der nächste Termin
+    // Reihenfolge der Serverliste beibehalten (bei „Nach Entfernung“ = Entfernung), sichtbar bleibt der nächste Termin
     return termineZusammenfassenInReihenfolge(events);
   }, [events, zusammenfassen]);
 
   // Nach Tagen gruppieren; laufende mehrtägige Events kommen oben in „Läuft gerade“.
-  // Bei „Nächste zuerst“ stattdessen nach Entfernung – innerhalb eines Abschnitts aber nach Datum (Michis Wunsch).
+  // Bei „Nach Entfernung“ stattdessen nach Entfernung – innerhalb eines Abschnitts aber nach Datum (Michis Wunsch).
   const gruppen = useMemo(() => {
     if (!events) return [];
     if (sort === "naehe") {
@@ -269,39 +406,54 @@ export function SuchSeite() {
     return g;
   }, [events, sichtbar, sort]);
 
-  const filterAnzahl = kat.length + land.length + region.length + (gratis ? 1 : 0);
+  const etwasGefiltert = FILTER_PARAMETER.some((p) => params.has(p));
+  const zuruecksetzen = () => setze(Object.fromEntries(FILTER_PARAMETER.map((p) => [p, null])));
 
-  // ── Texte für die Kacheln und die mitlaufende Zeile „Deine Auswahl“ ──
+  // ── Texte für Kacheln, Fenster-Köpfe und die mitlaufende Zeile „Deine Auswahl“ ──
   const ortText = startpunkt.art === "daheim" ? `Daheim · ${startpunkt.name.replace(" an der Drau", "")}` : startpunkt.name;
   const zeitText = ZEITEN.find((z) => z.id === zeit)?.text ?? "";
   const regionName = (id: string) => REGIONEN[landVonRegion(id) ?? ""]?.liste.find((r) => r.id === id)?.name ?? id;
-  const weitText = region.length
-    ? region.length === 1
-      ? `Ganz ${regionName(region[0])}`
-      : `${region.length} Bundesländer`
-    : radius === "alle"
-      ? "Alle Entfernungen"
-      : radius === "5"
-        ? "Nur im Ort"
-        : `Bis ${radius} km`;
+  const umkreisText = radius === "alle" ? "Alle Entfernungen" : radius === "5" ? "Nur im Ort" : `Bis ${radius} km`;
+  // Gewählte Gebiete: Bundesländer + ganze Länder (ohne gewähltes Bundesland)
+  const gebiete = [
+    ...region.map(regionName),
+    ...land.filter((l) => !region.some((r) => landVonRegion(r) === l)).map((l) => LAENDER[l]?.name ?? l),
+  ];
+  const weitText = gebiete.length
+    ? radius === "alle"
+      ? gebiete.length === 1
+        ? `Ganz ${gebiete[0]}`
+        : gebiete.join(", ")
+      : `${umkreisText} · ${gebiete.join(", ")}`
+    : umkreisText;
   const musikGewaehlt = MUSIK_IDS.filter((id) => kat.includes(id));
   const themenNamen = [
     ...(musikGewaehlt.length === MUSIK_IDS.length ? [MUSIK_GRUPPE.name] : musikGewaehlt.map((id) => KATEGORIEN.find((k) => k.id === id)?.name ?? id)),
     ...kat.filter((id) => !istMusik(id)).map((id) => KATEGORIEN.find((k) => k.id === id)?.name ?? id),
   ];
   const wasText = themenNamen.length === 0 ? "Alle Themen" : themenNamen.length === 1 ? themenNamen[0] : `${themenNamen.length} Themen`;
-  const landNamen = region.length ? region.map(regionName) : land.map((l) => LAENDER[l]?.name ?? l);
   // Lange Themennamen in der Zeile kürzen: „Advent & Weihnachtsmärkte“ → „Advent“, „DJ, Electronic & Party“ → „DJ“
   const kurz = (name: string) => (name.length > 14 ? name.split(/,| & /)[0] : name);
   const auswahl = [
     ortText,
-    region.length ? null : weitText,
-    landNamen.join(", "),
+    weitText,
     zeitText,
     themenNamen.length > 4 ? `${themenNamen.length} Themen` : themenNamen.map(kurz).join(", "),
     gratis ? "Nur gratis" : null,
     neu ? "Nur neue" : null,
   ].filter((x): x is string => !!x);
+  const darstellungText = `${ANSICHTEN.find((a) => a.id === einstellungen.ansicht)?.text ?? "Kacheln"} · ${
+    zusammenfassen ? "Termine zusammengefasst" : "jeder Termin einzeln"
+  }`;
+  const anzeigenText = !events
+    ? "Wird gesucht …"
+    : laedt
+      ? "Wird gezählt …"
+      : events.length >= MAX_LISTE
+        ? `Über ${MAX_LISTE} Veranstaltungen anzeigen`
+        : events.length === 0
+          ? "Nichts gefunden – trotzdem schließen"
+          : `${events.length} ${events.length === 1 ? "Veranstaltung" : "Veranstaltungen"} anzeigen`;
 
   // Mitlaufende Zeile erst zeigen, wenn die Kacheln aus dem Bild gescrollt sind
   const filterBereich = useRef<HTMLDivElement>(null);
@@ -357,7 +509,7 @@ export function SuchSeite() {
               <motion.button
                 key="auswahl"
                 type="button"
-                onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+                onClick={() => oeffnen(null)}
                 ref={zeileRef}
                 // Nur Ein-/Ausblenden, keine Höhenänderung – die Zeile liegt über dem Inhalt und verschiebt nichts
                 initial={{ opacity: 0, y: -8 }}
@@ -365,6 +517,7 @@ export function SuchSeite() {
                 exit={{ opacity: 0, y: -8 }}
                 transition={{ duration: 0.18 }}
                 className="block w-full bg-background pb-2 text-left"
+                aria-haspopup="dialog"
                 aria-label={`Deine Auswahl: ${auswahl.join(", ")}. Antippen zum Ändern`}
               >
                 <span className="flex items-center gap-2 rounded-2xl bg-see-zart p-2 text-see shadow-sm">
@@ -397,150 +550,229 @@ export function SuchSeite() {
       )}
 
       <div ref={filterBereich} className="mt-4">
-        {/* Vier Kacheln: Wo? · Wann? · Wie weit? · Was? – antippen klappt die Auswahl darunter auf */}
-        <div className="grid grid-cols-2 gap-2.5">
-          <Kachel offen={offen === "wo"} onClick={() => auf("wo")} icon={MapPin} farbe="var(--see)" frage="Wo?" wert={ortText} />
-          <Kachel offen={offen === "wann"} onClick={() => auf("wann")} icon={CalendarDays} farbe="var(--abendsonne)" frage="Wann?" wert={zeitText} tour="wann" />
-          <Kachel offen={offen === "weit"} onClick={() => auf("weit")} icon={MoveHorizontal} farbe="var(--laerche)" frage="Wie weit?" wert={weitText} tour="wie-weit" />
-          <Kachel offen={offen === "was"} onClick={() => auf("was")} icon={Shapes} farbe="#7C3AED" frage="Was?" wert={wasText} tour="mehr-filter" />
+        {/* Vier Kacheln: Wo? · Wann? · Wie weit? · Was? – antippen öffnet „Deine Suche“ beim passenden Bereich */}
+        <div className="grid grid-cols-2 gap-2">
+          <Kachel onClick={() => oeffnen("wo")} icon={MapPin} farbe={FARBE.wo} frage="Wo?" wert={ortText} />
+          <Kachel onClick={() => oeffnen("wann")} icon={CalendarDays} farbe={FARBE.wann} frage="Wann?" wert={zeitText} tour="wann" />
+          <Kachel onClick={() => oeffnen("weit")} icon={MoveHorizontal} farbe={FARBE.weit} frage="Wie weit?" wert={weitText} tour="wie-weit" />
+          <Kachel onClick={() => oeffnen("was")} icon={Shapes} farbe={FARBE.was} frage="Was?" wert={wasText} tour="mehr-filter" />
         </div>
 
-        <AnimatePresence initial={false} mode="wait">
-          {offen && offen !== "land" && (
-            <motion.div
-              key={offen}
-              initial={{ opacity: 0, y: -6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.16 }}
-              className={offen === "was" ? "mt-3" : "mt-3 rounded-3xl bg-flaeche-2 p-4"}
-            >
-              {offen === "wo" && (
-                <StartpunktWahl
-                  titel="Von wo aus suchen? Ort, Postleitzahl oder Standort"
-                  andererOrtText="Ort oder PLZ wählen …"
-                  // Ort gewählt → zuerst nur zeigen, was dort selbst los ist; „Wie weit?“ macht es wieder größer
-                  nachOrtWahl={() => {
-                    setze({ radius: "5", region: null });
-                    setOffen(null);
-                  }}
-                />
-              )}
-              {offen === "wann" && (
-                <>
-                  <p className="mb-2 text-[0.9rem] font-semibold text-gedaempft">Welcher Zeitraum?</p>
-                  <div className="flex flex-wrap gap-2">
-                    {ZEITEN.map((z) => (
-                      <Chip
-                        key={z.id}
-                        an={zeit === z.id}
-                        onClick={() => {
-                          setze({ zeit: z.id });
-                          setOffen(null);
-                        }}
-                      >
-                        {z.text}
-                      </Chip>
-                    ))}
-                  </div>
-                </>
-              )}
-              {offen === "weit" && (
-                <>
-                  <p className="mb-2 text-[0.9rem] font-semibold text-gedaempft">Wie weit von {ortText.replace("Daheim · ", "")} aus?</p>
-                  <div className="flex flex-wrap gap-2">
-                    {UMKREISE.map((u) => (
-                      // Ein km-Umkreis sucht wieder ab dem Startpunkt – gewählte Bundesländer fallen dann weg
-                      <Chip
-                        key={u}
-                        an={radius === u && !region.length}
-                        onClick={() => {
-                          setze(u === "alle" ? { radius: u } : { radius: u, region: null });
-                          setOffen(null);
-                        }}
-                      >
-                        {u === "alle" ? "Alle" : u === "5" ? "Nur im Ort" : `${u} km`}
-                      </Chip>
-                    ))}
-                  </div>
-                  {region.length > 0 && (
-                    <p className="mt-3 text-[0.9rem] text-gedaempft">
-                      Gerade ist ein Bundesland gewählt – es wird das ganze Bundesland gezeigt. Ein Umkreis hebt das wieder auf.
-                    </p>
-                  )}
-                </>
-              )}
-              {offen === "was" && (
-                <>
-                  <p className="mb-2 px-1 text-[0.9rem] text-gedaempft">Nichts angetippt = alle Themen. Die Zahl zeigt, wie viele es gerade gibt.</p>
-                  <ThemenWahl gewaehlt={kat} aendern={(neuKat) => setze({ kat: neuKat.join(",") || null })} zahlen={themenZahlen} />
-                </>
-              )}
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {/* Weitere Filter in einer Zeile */}
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <Klapper offen={offen === "land"} onClick={() => auf("land")} icon={Globe} text="Bundesland" anzahl={land.length + region.length} />
-          <Chip an={gratis} onClick={() => setze({ gratis: gratis ? null : "1" })}>
-            Nur gratis
-          </Chip>
-          {filterAnzahl > 0 && (
-            <button
-              type="button"
-              onClick={() => setze({ kat: null, land: null, region: null, gratis: null })}
-              className="flex min-h-12 items-center gap-2 rounded-full px-3 font-semibold text-see"
-            >
-              <RotateCcw className="h-4 w-4" /> Zurücksetzen
-            </button>
-          )}
-        </div>
+        {/* Nur was keine Kachel zeigt – zum schnellen Wegnehmen */}
+        {(gratis || etwasGefiltert) && (
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            {gratis && (
+              <button
+                type="button"
+                onClick={() => setze({ gratis: null })}
+                className="flex min-h-11 items-center gap-1.5 rounded-full bg-see-zart px-3.5 text-[0.95rem] font-semibold text-see"
+              >
+                <Tag aria-hidden className="h-4 w-4" /> Nur gratis <X className="h-4 w-4" aria-label="Filter entfernen" />
+              </button>
+            )}
+            {etwasGefiltert && (
+              <button type="button" onClick={zuruecksetzen} className="flex min-h-11 items-center gap-1.5 rounded-full px-3 font-semibold text-see">
+                <RotateCcw className="h-4 w-4" /> Zurücksetzen
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
-      {offen === "land" && (
-        <div className="mt-3 rounded-3xl bg-flaeche-2 p-4">
-          <p className="font-semibold">In welchem Land?</p>
-          <p className="text-[0.9rem] text-gedaempft">Nichts angetippt = alle Länder. Bei Österreich und Italien kannst du danach einzelne Bundesländer bzw. Regionen wählen.</p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {Object.entries(LAENDER).map(([id, l]) => (
-              <Chip key={id} an={land.includes(id)} onClick={() => landUmschalten(id)}>
-                <span aria-hidden>{l.flagge}</span> {l.name} <Zahl n={z ? (z[id] ?? 0) : undefined} an={land.includes(id)} />
+      {/* ── Fenster „Deine Suche“: alle Filter an einem Ort, die Seite dahinter bewegt sich nicht ── */}
+      <UntenBlatt
+        offen={fenster}
+        titel="Deine Suche"
+        schliessen={() => setFenster(false)}
+        inhaltRef={inhalt}
+        fuss={
+          <button
+            type="button"
+            onClick={() => setFenster(false)}
+            className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-see px-4 text-lg font-bold text-white shadow"
+          >
+            {(laedt || !events) && <LoaderCircle aria-hidden className="h-5 w-5 animate-spin" />}
+            {anzeigenText}
+          </button>
+        }
+      >
+        <Abschnitt id="wo" offen={abschnitt === "wo"} umklappen={() => umklappen("wo")} icon={MapPin} frage="Wo?" wert={ortText}>
+          <StartpunktWahl
+            titel="Von wo aus suchen? Ort, Postleitzahl oder Standort"
+            andererOrtText="Ort oder PLZ wählen …"
+            // Ort gewählt → zuerst nur zeigen, was dort selbst los ist; „Wie weit?“ macht es wieder größer
+            nachOrtWahl={() => setze({ radius: "5", region: null, land: null })}
+          />
+        </Abschnitt>
+
+        <Abschnitt id="wann" offen={abschnitt === "wann"} umklappen={() => umklappen("wann")} icon={CalendarDays} frage="Wann?" wert={zeitText}>
+          <div className="flex flex-wrap gap-2">
+            {ZEITEN.map((zt) => (
+              <Chip key={zt.id} an={zeit === zt.id} onClick={() => setze({ zeit: zt.id })}>
+                {zt.text}
+              </Chip>
+            ))}
+          </div>
+        </Abschnitt>
+
+        <Abschnitt id="weit" offen={abschnitt === "weit"} umklappen={() => umklappen("weit")} icon={MoveHorizontal} frage="Wie weit?" wert={weitText}>
+          <p className="mb-2 text-[0.9rem] font-semibold text-gedaempft">Umkreis um {ortText.replace("Daheim · ", "")}</p>
+          <div className="flex flex-wrap gap-2">
+            {UMKREISE.map((u) => (
+              // Ein Umkreis sucht wieder ab dem Startpunkt – gewählte Länder/Bundesländer fallen dann weg
+              <Chip key={u} an={radius === u && !region.length} onClick={() => setze({ radius: u, region: null, land: null })}>
+                {u === "alle" ? "Alle" : u === "5" ? "Nur im Ort" : `${u} km`}
               </Chip>
             ))}
           </div>
 
-          {land
-            .filter((l) => REGIONEN[l])
-            .map((l) => {
-              const gewaehlt = region.filter((r) => landVonRegion(r) === l);
+          <p className="mb-2 mt-5 flex items-center gap-1.5 text-[0.9rem] font-semibold text-gedaempft">
+            <Globe aria-hidden className="h-4 w-4" /> Oder ein ganzes Land bzw. Bundesland
+          </p>
+          <ul className="flex flex-col gap-2">
+            {Object.entries(LAENDER).map(([id, l]) => {
+              const regionen = REGIONEN[id];
+              const eigene = region.filter((r) => landVonRegion(r) === id);
+              const ganz = land.includes(id) && eigene.length === 0;
+              const aktiv = ganz || eigene.length > 0;
+              // Land ohne Bundesländer (Slowenien): ein einfacher Schalter
+              if (!regionen)
+                return (
+                  <li key={id}>
+                    <button
+                      type="button"
+                      aria-pressed={ganz}
+                      onClick={() => ganzesLandUmschalten(id)}
+                      className={`flex min-h-14 w-full items-center gap-3 rounded-2xl px-3 text-left ring-1 transition-colors ${
+                        ganz ? "bg-see text-white ring-see" : "bg-flaeche-2 ring-linie"
+                      }`}
+                    >
+                      <span aria-hidden className="text-xl">{l.flagge}</span>
+                      <span className="min-w-0 flex-1 font-semibold">Ganz {l.name}</span>
+                      <Zahl n={z ? (z[id] ?? 0) : undefined} an={ganz} />
+                      {ganz && <Check aria-hidden className="h-5 w-5" />}
+                    </button>
+                  </li>
+                );
+              const auf = landAuf === id;
               return (
-                <div key={l} className="mt-4 rounded-2xl bg-flaeche p-3 ring-1 ring-linie">
-                  <p className="font-semibold">
-                    <span aria-hidden>{LAENDER[l].flagge}</span> {REGIONEN[l].titel} in {LAENDER[l].name}
-                  </p>
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    <Chip an={gewaehlt.length === 0} onClick={() => ganzesLand(l)}>
-                      Ganz {LAENDER[l].name}
-                    </Chip>
-                    {REGIONEN[l].liste.map((r) => (
-                      <Chip key={r.id} an={region.includes(r.id)} onClick={() => regionUmschalten(r.id)}>
-                        {r.name} <Zahl n={z ? (z[r.id] ?? 0) : undefined} an={region.includes(r.id)} />
-                      </Chip>
-                    ))}
-                  </div>
-                </div>
+                <li key={id} className={`overflow-hidden rounded-2xl ring-1 ${aktiv ? "ring-see" : "ring-linie"} bg-flaeche-2`}>
+                  <button
+                    type="button"
+                    aria-expanded={auf}
+                    onClick={() => setLandAuf(auf ? null : id)}
+                    className="flex min-h-14 w-full items-center gap-3 px-3 text-left"
+                  >
+                    <span aria-hidden className="text-xl">{l.flagge}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block font-semibold">{l.name}</span>
+                      <span className={`block text-[0.85rem] ${aktiv ? "font-semibold text-see" : "text-gedaempft"}`}>
+                        {ganz ? `Ganz ${l.name}` : eigene.length ? eigene.map(regionName).join(", ") : `${regionen.titel} wählen`}
+                      </span>
+                    </span>
+                    <Zahl n={z ? (z[id] ?? 0) : undefined} an={false} />
+                    <ChevronDown aria-hidden className={`h-5 w-5 shrink-0 text-gedaempft transition-transform ${auf ? "rotate-180" : ""}`} />
+                  </button>
+                  {auf && (
+                    <div className="grid grid-cols-2 gap-1.5 px-2.5 pb-2.5">
+                      <button
+                        type="button"
+                        aria-pressed={ganz}
+                        onClick={() => ganzesLandUmschalten(id)}
+                        className={`col-span-2 flex min-h-12 items-center gap-2 rounded-xl px-3 text-left font-semibold ring-1 transition-colors ${
+                          ganz ? "bg-see text-white ring-see" : "bg-flaeche ring-linie"
+                        }`}
+                      >
+                        {ganz && <Check aria-hidden className="h-4 w-4" />}
+                        <span className="flex-1">Ganz {l.name}</span>
+                        <Zahl n={z ? (z[id] ?? 0) : undefined} an={ganz} />
+                      </button>
+                      {regionen.liste.map((r) => {
+                        const an = region.includes(r.id);
+                        return (
+                          <button
+                            key={r.id}
+                            type="button"
+                            aria-pressed={an}
+                            onClick={() => regionUmschalten(r.id)}
+                            className={`flex min-h-12 items-center gap-1.5 rounded-xl px-2.5 text-left ring-1 transition-colors ${
+                              an ? "bg-see text-white ring-see" : "bg-flaeche ring-linie"
+                            }`}
+                          >
+                            <span className="min-w-0 flex-1">
+                              <span lang="de" className="block hyphens-auto text-[0.92rem] font-semibold leading-tight">
+                                {r.name}
+                              </span>
+                              {z && (
+                                <span className={`block text-[0.78rem] font-semibold ${an ? "text-white/85" : "text-gedaempft"}`}>
+                                  {(z[r.id] ?? 0).toLocaleString("de-AT")}
+                                </span>
+                              )}
+                            </span>
+                            {an && <Check aria-hidden className="h-4 w-4 shrink-0" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </li>
               );
             })}
-          {region.length > 0 && (
-            <p className="mt-3 text-[0.9rem] text-gedaempft">
-              Bei einem Bundesland wird das ganze Bundesland gezeigt – „Wie weit?“ steht deshalb auf „Alle“.
-            </p>
+          </ul>
+          {gebiete.length > 0 && (
+            <p className="mt-3 text-[0.9rem] text-gedaempft">Bei einem Land oder Bundesland wird das ganze Gebiet gezeigt. Ein Umkreis oben hebt das wieder auf.</p>
           )}
-        </div>
-      )}
+        </Abschnitt>
 
-      <div className="mt-6" aria-live="polite">
+        <Abschnitt id="was" offen={abschnitt === "was"} umklappen={() => umklappen("was")} icon={Shapes} frage="Was?" wert={wasText}>
+          <p className="mb-2 px-1 text-[0.9rem] text-gedaempft">Nichts angetippt = alle Themen. Die Zahl zeigt, wie viele es gerade gibt.</p>
+          <ThemenWahl gewaehlt={kat} aendern={(neuKat) => setze({ kat: neuKat.join(",") || null })} zahlen={themenZahlen} />
+        </Abschnitt>
+
+        <div className="py-3">
+          <Schalter
+            an={gratis}
+            onClick={() => setze({ gratis: gratis ? null : "1" })}
+            icon={Tag}
+            farbe="var(--see)"
+            text="Nur gratis"
+            unten={gratis ? "Nur Veranstaltungen ohne Eintritt" : "Auch mit Eintritt"}
+          />
+        </div>
+
+        <Abschnitt
+          id="darstellung"
+          offen={abschnitt === "darstellung"}
+          umklappen={() => umklappen("darstellung")}
+          icon={LayoutGrid}
+          frage="Darstellung"
+          wert={darstellungText}
+        >
+          <div className="flex flex-col gap-2">
+            <AnsichtWahl className="w-full" />
+            <Schalter
+              an={zusammenfassen}
+              onClick={() => setzeEinstellungen({ termineZusammenfassen: !zusammenfassen })}
+              icon={CalendarDays}
+              farbe="var(--abendsonne)"
+              text="Mehrere Termine zusammenfassen"
+              unten={zusammenfassen ? "Gleiche Veranstaltung nur einmal, mit „weitere Termine“" : "Jeder Termin einzeln"}
+            />
+          </div>
+        </Abschnitt>
+
+        {etwasGefiltert && (
+          <button
+            type="button"
+            onClick={zuruecksetzen}
+            className="mt-3 flex min-h-12 w-full items-center justify-center gap-1.5 rounded-2xl font-semibold text-see ring-1 ring-linie"
+          >
+            <RotateCcw aria-hidden className="h-4 w-4" /> Alles zurücksetzen
+          </button>
+        )}
+      </UntenBlatt>
+
+      <div className="mt-5" aria-live="polite">
         {(!bereit || (laedt && !events)) && (
           <div className="flex items-center justify-center gap-3 py-12 text-gedaempft">
             <LoaderCircle className="h-7 w-7 animate-spin" /> Wird gesucht …
@@ -548,7 +780,7 @@ export function SuchSeite() {
         )}
         {fehler && <p className="rounded-3xl bg-abendsonne-zart p-5 text-abendsonne">{fehler}</p>}
         {events && !fehler && (
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <div className="mb-2 flex flex-col gap-2">
             <p className="text-[0.95rem] text-gedaempft">
               {laedt
                 ? "Wird aktualisiert …"
@@ -556,7 +788,6 @@ export function SuchSeite() {
                   ? `Mehr als ${MAX_LISTE} Veranstaltungen – hier die nächsten ${MAX_LISTE}. Mit Zeitraum, Umkreis oder Themen grenzt du ein.`
                   : `${events.length} ${events.length === 1 ? "Veranstaltung" : "Veranstaltungen"} gefunden`}
             </p>
-            {/* Gleiche Leiste wie „Groß · Kacheln · Liste“ – braucht nur eine Zeile */}
             <div role="group" aria-label="Sortieren" className="flex w-full rounded-full bg-flaeche-2 p-1 ring-1 ring-linie">
               {(
                 [
@@ -578,35 +809,15 @@ export function SuchSeite() {
                 </button>
               ))}
             </div>
-            <AnsichtWahl className="w-full" />
-            {/* Schalter: wiederkehrende Termine (z. B. jeden Freitag Markt) als eine Karte zeigen */}
-            <button
-              type="button"
-              role="switch"
-              aria-checked={zusammenfassen}
-              onClick={() => setzeEinstellungen({ termineZusammenfassen: !zusammenfassen })}
-              className="flex min-h-12 w-full items-center gap-3 rounded-2xl bg-flaeche-2 px-4 text-left ring-1 ring-linie"
-            >
-              <CalendarDays className="h-5 w-5 shrink-0 text-abendsonne" />
-              <span className="min-w-0 flex-1 text-[0.95rem] font-semibold">
-                Mehrere Termine zusammenfassen
-                <span className="block text-[0.85rem] font-normal text-gedaempft">
-                  {zusammenfassen ? `${weitere.size ? `${weitere.size}× mit „weitere Termine“` : "Gleiche Veranstaltung nur einmal"}` : "Jeder Termin einzeln"}
-                </span>
-              </span>
-              <span
-                aria-hidden
-                className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${zusammenfassen ? "bg-see" : "bg-linie"}`}
-              >
-                <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ${zusammenfassen ? "left-6" : "left-1"}`} />
-              </span>
-            </button>
           </div>
         )}
         {events?.length === 0 && !laedt && (
           <div className="rounded-3xl bg-flaeche-2 p-6 text-center">
             <p className="font-titel text-xl">Nichts gefunden</p>
             <p className="mt-2 text-gedaempft">Probier einen größeren Umkreis oder einen längeren Zeitraum.</p>
+            <button type="button" onClick={() => oeffnen("weit")} className="mt-4 min-h-12 rounded-full bg-see px-5 font-semibold text-white">
+              Suche ändern
+            </button>
           </div>
         )}
         {gruppen.map((g) => (
