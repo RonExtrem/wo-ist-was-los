@@ -226,7 +226,8 @@ export function SuchFeld({
           </label>
         </form>
       </div>
-      {!offen && zusatz}
+      {/* Über dem Inhalt (absolut) – würde sie den Inhalt verschieben, springt die Seite beim Scrollen hin und her */}
+      {!offen && zusatz && <div className="absolute inset-x-0 top-full px-5">{zusatz}</div>}
 
       {offen && (
         <div

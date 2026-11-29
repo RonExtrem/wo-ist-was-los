@@ -318,6 +318,15 @@ export function SuchSeite() {
   // Höhe des mitlaufenden Kopfs messen → Tages-/Entfernungs-Überschriften kleben genau darunter
   const kopf = useRef<HTMLDivElement>(null);
   const [kopfHoehe, setKopfHoehe] = useState<number | null>(null);
+  // Höhe der Zeile „Deine Auswahl“ (liegt über dem Inhalt) – Überschriften rücken darunter
+  const [zeilenHoehe, setZeilenHoehe] = useState(0);
+  const zeileBeob = useRef<ResizeObserver | null>(null);
+  const zeileRef = (el: HTMLButtonElement | null) => {
+    zeileBeob.current?.disconnect();
+    if (!el) return setZeilenHoehe(0);
+    zeileBeob.current = new ResizeObserver(() => setZeilenHoehe(el.offsetHeight));
+    zeileBeob.current.observe(el);
+  };
   useEffect(() => {
     const el = kopf.current;
     if (!el) return;
@@ -349,14 +358,16 @@ export function SuchSeite() {
                 key="auswahl"
                 type="button"
                 onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-                initial={{ opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: "auto" }}
-                exit={{ opacity: 0, height: 0 }}
+                ref={zeileRef}
+                // Nur Ein-/Ausblenden, keine Höhenänderung – die Zeile liegt über dem Inhalt und verschiebt nichts
+                initial={{ opacity: 0, y: -8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
                 transition={{ duration: 0.18 }}
-                className="block w-full overflow-hidden text-left"
+                className="block w-full bg-background pb-2 text-left"
                 aria-label={`Deine Auswahl: ${auswahl.join(", ")}. Antippen zum Ändern`}
               >
-                <span className="mt-2 flex items-center gap-2 rounded-2xl bg-see-zart p-2 text-see">
+                <span className="flex items-center gap-2 rounded-2xl bg-see-zart p-2 text-see shadow-sm">
                   <span className="flex min-w-0 flex-1 flex-wrap gap-1">
                     {auswahl.map((t, i) => (
                       <span key={i} className="rounded-full bg-flaeche/70 px-2 py-0.5 text-[0.85rem] font-semibold leading-snug text-foreground">
@@ -603,7 +614,7 @@ export function SuchSeite() {
             <h2
               className="sticky top-[calc(env(safe-area-inset-top)+5.25rem)] z-10 -mx-5 bg-background/95 px-5 py-2 font-titel text-xl backdrop-blur"
               // Genau unter dem mitlaufenden Kopf (Suchfeld + ggf. Zeile „Deine Auswahl“)
-              style={kopfHoehe ? { top: kopfHoehe } : undefined}
+              style={kopfHoehe ? { top: kopfHoehe + (filterWeg ? zeilenHoehe : 0) } : undefined}
             >
               {g.titel}
             </h2>
