@@ -13,13 +13,17 @@ import { kranjskaGora } from "./quellen/kranjska-gora.ts";
 import { suedtirol } from "./quellen/suedtirol.ts";
 import { dolomiti } from "./quellen/dolomiti.ts";
 import { wohinVorarlberg } from "./quellen/wohin-vol.ts";
+import { akSportboerse } from "./quellen/ak-sportboerse.ts";
+import { visitVillach } from "./quellen/visitvillach.ts";
 import { aufraeumen } from "./aufraeumen.ts";
 
 // Reihenfolge = Wichtigkeit: Kärnten und Grenzgebiete zuerst, dann die anderen Bundesländer
 const [meinbezirkKaernten, ...meinbezirkRest] = BUNDESLAENDER.map(meinbezirkQuelle);
 const ALLE_QUELLEN: Quelle[] = [
   kaerntnerMessen,
+  akSportboerse,
   meinbezirkKaernten,
+  visitVillach,
   ...GEMEINDEN.map(gemeindeQuelle),
   kranjskaGora,
   suedtirol,

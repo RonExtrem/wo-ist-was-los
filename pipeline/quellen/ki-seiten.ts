@@ -31,6 +31,15 @@ export const KI_SEITEN: KiSeite[] = [
   { id: "ki-tarvis", name: "Tarvisiano – Veranstaltungskalender", url: "https://www.tarvisiano.org/it/Info-Service/Eventi/Calendario-manifestazioni", land: "IT", region: "Friaul-Julisch Venetien", hinweis: "Orte im Tarviser Becken (Tarvis/Tarvisio, Malborghetto, Pontebba, Sella Nevea, Camporosso, Fusine).", weitereSeiten: ["https://www.tarvisiano.org/it/Info-Service/Eventi/Calendario-manifestazioni?page=2", "https://www.tarvisiano.org/it/Info-Service/Eventi/Calendario-manifestazioni?page=3"] },
   { id: "ki-villacherkirchtag", name: "Villacher Kirchtag (offizielle Seite)", url: "https://www.villacherkirchtag.at/", land: "AT", region: "Kärnten", hinweis: "Der Villacher Kirchtag findet in der Villacher Altstadt statt." },
   { id: "ki-klagenfurt-christkindlmarkt", name: "Visit Klagenfurt – Christkindlmarkt", url: "https://www.visitklagenfurt.at/de/essen-und-trinken/maerkte/christkindlmarkt-am-neuen-platz/", land: "AT", region: "Kärnten", hinweis: "Christkindlmarkt und Silvestermarkt am Neuen Platz in Klagenfurt am Wörthersee." },
+  {
+    id: "ki-mein-klagenfurt",
+    name: "Mein Klagenfurt – Eventkalender der Stadt",
+    url: "https://www.mein-klagenfurt.at/mein-klagenfurt/events-veranstaltungen/eventkalender-klagenfurt-am-woerthersee",
+    land: "AT",
+    region: "Kärnten",
+    hinweis:
+      "Eventkalender der Stadt Klagenfurt am Wörthersee. Oben eine Tagesliste „Uhrzeit – Titel – Veranstaltungsort“, darunter Artikel zu einzelnen Veranstaltungen mit „Wann:“ und „Wo:“. Ohne Ortsangabe ist der Ort Klagenfurt am Wörthersee (auch Stadtteile wie St. Ruprecht, Annabichl, Viktring, Wölfnitz gehören zu Klagenfurt). Einträge, die an mehreren Tagen der Tagesliste vorkommen (z. B. Christkindlmarkt, Advent-Schifffahrt, Hafenknistern), nur EINMAL als mehrtägige Veranstaltung mit erstem und letztem Tag. Einzelne Programmpunkte innerhalb eines Adventmarkts (Bastelstationen, kurze Auftritte) weglassen. Ausstellungen unter „Laufende Veranstaltungen“ nur, wenn ein Zeitraum genannt ist. Polizei- und Unfallmeldungen sowie Infoabende (Pensionen, Beratung) weglassen.",
+  },
   // Oberkärnten: Gemeinden mit eigener Terminliste (andere Gemeinden siehe gemeinde-kalender.ts)
   { id: "ki-millstatt", name: "Millstatt am See – Veranstaltungen", url: "https://millstatt.at/events/", land: "AT", region: "Kärnten", hinweis: "Orte in der Gemeinde Millstatt am See (Millstatt, Obermillstatt, Dellach, Matzelsdorf). Ohne Ortsangabe: Millstatt am See." },
   { id: "ki-hermagor", name: "Hermagor – Veranstaltungskalender", url: "https://hermagor.at/freizeit-tourismus/veranstaltungskalender/", land: "AT", region: "Kärnten", hinweis: "Stadtgemeinde Hermagor-Pressegger See im Gailtal. Ohne Ortsangabe: Hermagor." },
