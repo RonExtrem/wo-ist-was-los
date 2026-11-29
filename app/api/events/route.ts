@@ -42,6 +42,7 @@ export async function GET(req: NextRequest) {
       suche: p.get("q")?.slice(0, 80),
       neuTage: zahl(p.get("neu"), null) ?? undefined,
       max: zahl(p.get("max"), null) ?? undefined,
+      sortierung: p.get("sort") === "naehe" ? "naehe" : "datum",
     });
     return Response.json({ events }, { headers: { "Cache-Control": "private, max-age=120" } });
   } catch (err) {

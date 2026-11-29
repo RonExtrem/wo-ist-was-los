@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { ChevronDown, LoaderCircle, MapPin, RotateCcw, Shapes, Sparkles, X } from "lucide-react";
+import { CalendarDays, ChevronDown, LoaderCircle, MapPin, RotateCcw, Shapes, Sparkles, X } from "lucide-react";
 import { useApp } from "@/lib/client/app-zustand";
 import { useEvents } from "@/lib/client/use-events";
 import { useStunde } from "@/lib/client/use-stunde";
@@ -25,7 +25,17 @@ const ZEITEN = [
   { id: "jahr", text: "1 Jahr" },
 ] as const;
 type ZeitId = (typeof ZEITEN)[number]["id"];
-const UMKREISE = ["10", "25", "50", "75", "100", "150", "alle"] as const;
+// „5“ = „Nur im Ort“: was in Klagenfurt, Villach … selbst los ist (Ort oben unter „Wo?“ wählen)
+const UMKREISE = ["5", "10", "25", "50", "75", "100", "150", "alle"] as const;
+/** Bei „Nächste zuerst“: Liste in Entfernungs-Abschnitte teilen statt nach Tagen */
+const ABSTAENDE = [
+  { bis: 5, titel: "Bis 5 km" },
+  { bis: 10, titel: "5 bis 10 km" },
+  { bis: 25, titel: "10 bis 25 km" },
+  { bis: 50, titel: "25 bis 50 km" },
+  { bis: 100, titel: "50 bis 100 km" },
+  { bis: Infinity, titel: "Über 100 km" },
+];
 /** Höchstens so viele Veranstaltungen in der Liste (darüber: Hinweis zum Eingrenzen) */
 const MAX_LISTE = 500;
 
@@ -96,6 +106,8 @@ export function SuchSeite() {
   const gratis = params.get("gratis") === "1";
   const q = params.get("q") ?? "";
   const neu = Number(params.get("neu")) || 0;
+  // Standard: nächste zuerst (Michi: „die am nächsten bei mir zuerst“), umschaltbar auf Datum
+  const sort: "naehe" | "datum" = params.get("sort") === "datum" ? "datum" : "naehe";
 
   const setze = (aenderung: Record<string, string | null>) => {
     // Aktuelle Adresse als Basis – so gehen schnelle Tipps hintereinander nicht verloren
@@ -128,8 +140,9 @@ export function SuchSeite() {
       q,
       neu,
       max: MAX_LISTE,
+      sort,
     };
-  }, [bereit, stunde, startpunkt.lat, startpunkt.lng, zeit, radius, kat, land, region, gratis, q, neu]);
+  }, [bereit, stunde, startpunkt.lat, startpunkt.lng, zeit, radius, kat, land, region, gratis, q, neu, sort]);
   const { events, fehler, laedt } = useEvents(abfrage);
 
   // Zahlen pro Land (im Umkreis – so viele zeigt die Liste nach dem Antippen) und Bundesland (ganzes Bundesland),
@@ -158,9 +171,18 @@ export function SuchSeite() {
   const regionUmschalten = (id: string) => setze({ region: umschalten("region", id) || null, radius: "alle" });
   const ganzesLand = (l: string) => setze({ region: region.filter((r) => landVonRegion(r) !== l).join(",") || null });
 
-  // Nach Tagen gruppieren; laufende mehrtägige Events kommen oben in „Läuft gerade“
+  // Nach Tagen gruppieren; laufende mehrtägige Events kommen oben in „Läuft gerade“.
+  // Bei „Nächste zuerst“ stattdessen nach Entfernung (Liste kommt schon sortiert vom Server).
   const gruppen = useMemo(() => {
     if (!events) return [];
+    if (sort === "naehe") {
+      const abschnitte = ABSTAENDE.map((a) => ({ titel: a.titel, events: [] as EventKurz[] }));
+      for (const e of events) {
+        const km = e.entfernungKm ?? Infinity;
+        abschnitte[ABSTAENDE.findIndex((a) => km <= a.bis)].events.push(e);
+      }
+      return abschnitte.filter((a) => a.events.length);
+    }
     const laufend: EventKurz[] = [];
     const nachTag = new Map<string, EventKurz[]>();
     for (const e of events) {
@@ -173,7 +195,7 @@ export function SuchSeite() {
     const g = [...nachTag.entries()].map(([tag, liste]) => ({ titel: tagUeberschrift(tag), events: liste }));
     if (laufend.length) g.unshift({ titel: "Läuft gerade", events: laufend });
     return g;
-  }, [events]);
+  }, [events, sort]);
 
   const filterAnzahl = kat.length + land.length + region.length + (gratis ? 1 : 0);
 
@@ -206,7 +228,12 @@ export function SuchSeite() {
       )}
 
       <div className="mt-5">
-        <StartpunktWahl />
+        <StartpunktWahl
+          titel="Wo? (Ort, Postleitzahl oder Standort)"
+          andererOrtText="Ort oder PLZ wählen …"
+          // Ort gewählt → zuerst nur zeigen, was dort selbst los ist; „Wie weit?“ macht es wieder größer
+          nachOrtWahl={() => setze({ radius: "5", region: null })}
+        />
       </div>
 
       <Reihe titel="Wann?" tour="wann">
@@ -221,7 +248,7 @@ export function SuchSeite() {
         {UMKREISE.map((u) => (
           // Ein km-Umkreis sucht wieder ab dem Startpunkt – gewählte Bundesländer fallen dann weg
           <Chip key={u} an={radius === u} onClick={() => setze(u === "alle" ? { radius: u } : { radius: u, region: null })}>
-            {u === "alle" ? "Alle" : `${u} km`}
+            {u === "alle" ? "Alle" : u === "5" ? "Nur im Ort" : `${u} km`}
           </Chip>
         ))}
       </Reihe>
@@ -327,6 +354,27 @@ export function SuchSeite() {
                   ? `Mehr als ${MAX_LISTE} Veranstaltungen – hier die nächsten ${MAX_LISTE}. Mit Zeitraum, Umkreis oder Themen grenzt du ein.`
                   : `${events.length} ${events.length === 1 ? "Veranstaltung" : "Veranstaltungen"} gefunden`}
             </p>
+            {/* Gleiche Leiste wie „Groß · Kacheln · Liste“ – braucht nur eine Zeile */}
+            <div role="group" aria-label="Sortieren" className="flex w-full rounded-full bg-flaeche-2 p-1 ring-1 ring-linie">
+              {(
+                [
+                  { id: "naehe", text: "Nächste zuerst", Icon: MapPin },
+                  { id: "datum", text: "Nach Datum", Icon: CalendarDays },
+                ] as const
+              ).map(({ id, text, Icon }) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={sort === id}
+                  onClick={() => setze({ sort: id === "naehe" ? null : "datum" })}
+                  className={`flex min-h-11 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[0.9rem] font-semibold transition-colors ${
+                    sort === id ? "bg-see text-white shadow" : "text-gedaempft hover:text-foreground"
+                  }`}
+                >
+                  <Icon aria-hidden className="h-5 w-5" /> {text}
+                </button>
+              ))}
+            </div>
             <AnsichtWahl className="w-full" />
           </div>
         )}
@@ -340,7 +388,7 @@ export function SuchSeite() {
           <section key={g.titel} className="mt-6">
             <h2 className="sticky top-[calc(env(safe-area-inset-top)+5.25rem)] z-10 -mx-5 bg-background/95 px-5 py-2 font-titel text-xl backdrop-blur">{g.titel}</h2>
             <div className="mt-2">
-              <EventListe events={g.events} zeigeTag={g.titel === "Läuft gerade"} />
+              <EventListe events={g.events} zeigeTag={sort === "naehe" || g.titel === "Läuft gerade"} />
             </div>
           </section>
         ))}

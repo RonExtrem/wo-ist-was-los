@@ -44,6 +44,8 @@ export interface EventFilter {
   neuTage?: number;
   /** Höchstzahl der Ergebnisse (Karte braucht mehr als die Liste) */
   max?: number;
+  /** „naehe“ = nächste zuerst, sonst nach Beginn */
+  sortierung?: "naehe" | "datum";
 }
 
 export const LAENDER: Record<string, { name: string; flagge: string }> = {

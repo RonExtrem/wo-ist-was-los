@@ -16,6 +16,8 @@ export interface EventAbfrage {
   q?: string;
   neu?: number;
   max?: number;
+  /** „naehe“ = nächste zuerst (Server sortiert, damit bei vielen Treffern wirklich die nächsten kommen) */
+  sort?: "naehe" | "datum";
 }
 
 interface Ergebnis {
@@ -30,7 +32,7 @@ export function useEvents(abfrage: EventAbfrage | null) {
 
   const schluessel = abfrage
     ? [abfrage.lat.toFixed(3), abfrage.lng.toFixed(3), abfrage.radius, abfrage.von.toISOString().slice(0, 13), abfrage.bis.toISOString().slice(0, 13),
-       abfrage.kat?.join(",") ?? "", abfrage.land?.join(",") ?? "", abfrage.region?.join(",") ?? "", abfrage.gratis ? 1 : 0, abfrage.q ?? "", abfrage.neu ?? "", abfrage.max ?? ""].join("|")
+       abfrage.kat?.join(",") ?? "", abfrage.land?.join(",") ?? "", abfrage.region?.join(",") ?? "", abfrage.gratis ? 1 : 0, abfrage.q ?? "", abfrage.neu ?? "", abfrage.max ?? "", abfrage.sort ?? ""].join("|")
     : null;
 
   useEffect(() => {
@@ -50,6 +52,7 @@ export function useEvents(abfrage: EventAbfrage | null) {
     if (abfrage.q) p.set("q", abfrage.q);
     if (abfrage.neu) p.set("neu", String(abfrage.neu));
     if (abfrage.max) p.set("max", String(abfrage.max));
+    if (abfrage.sort === "naehe") p.set("sort", "naehe");
     fetch(`/api/events?${p}`, { signal: ctrl.signal })
       .then(async (r) => {
         if (!r.ok) throw new Error(`Fehler ${r.status}`);

@@ -41,7 +41,7 @@ function suchMuster(text: string | undefined): string | null {
   return t ? `%${t.replace(/[\\%_]/g, (z) => "\\" + z)}%` : null;
 }
 
-/** Events um einen Punkt, nach Zeitraum und Filtern, sortiert nach Beginn. */
+/** Events um einen Punkt, nach Zeitraum und Filtern, sortiert nach Beginn (oder „nächste zuerst“). */
 export async function ladeEvents(f: EventFilter): Promise<EventKurz[]> {
   const db = sql();
   const suche = suchMuster(f.suche);
@@ -63,7 +63,12 @@ export async function ladeEvents(f: EventFilter): Promise<EventKurz[]> {
         AND ($9::text IS NULL OR e.titel ILIKE $9 OR e.ort_name ILIKE $9 OR e.kurzbeschreibung ILIKE $9)
         AND ($10::int IS NULL OR e.erstellt >= now() - make_interval(days => $10::int))
         AND ($11::text[] IS NULL OR e.region = ANY($11::text[]) OR e.land <> ALL($12::text[]))
-      ORDER BY e.beginn, entfernung_km
+      ORDER BY ${
+        // Nächste zuerst: auf ganze km gerundet (so wie angezeigt), bei gleicher Entfernung das frühere zuerst
+        f.sortierung === "naehe"
+          ? "round(ST_Distance(e.geo, ST_SetSRID(ST_MakePoint($2, $1), 4326)::geography) / 1000.0), e.beginn"
+          : "e.beginn, entfernung_km"
+      }
       LIMIT ${Math.min(Math.max(Math.round(f.max ?? MAX_ERGEBNISSE), 1), 3000)}`,
     [
       f.lat,

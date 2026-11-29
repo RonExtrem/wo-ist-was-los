@@ -13,7 +13,18 @@ interface OrtTreffer {
 }
 
 /** „📍 Daheim | Wo ich gerade bin | Anderer Ort…“ – von wo aus Umkreis und Entfernung gemessen werden. */
-export function StartpunktWahl({ hell = false }: { hell?: boolean }) {
+export function StartpunktWahl({
+  hell = false,
+  titel = "Entfernung messen ab:",
+  andererOrtText = "Anderer Ort …",
+  nachOrtWahl,
+}: {
+  hell?: boolean;
+  titel?: string;
+  andererOrtText?: string;
+  /** Wird aufgerufen, nachdem ein anderer Ort gewählt wurde (z. B. Suchen: gleich „Nur im Ort“) */
+  nachOrtWahl?: () => void;
+}) {
   const { startpunkt, setzeStartpunkt, einstellungen } = useApp();
   const [suchFenster, setSuchFenster] = useState(false);
   const [hinweis, setHinweis] = useState<string | null>(null);
@@ -54,7 +65,7 @@ export function StartpunktWahl({ hell = false }: { hell?: boolean }) {
 
   return (
     <div data-tour="startpunkt">
-      <p className={`mb-2 text-[0.9rem] font-semibold ${hell ? "text-white/90" : "text-gedaempft"}`}>Entfernung messen ab:</p>
+      <p className={`mb-2 text-[0.9rem] font-semibold ${hell ? "text-white/90" : "text-gedaempft"}`}>{titel}</p>
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={daheim} className={knopf(startpunkt.art === "daheim")} aria-pressed={startpunkt.art === "daheim"}>
           <House className="h-5 w-5" /> Daheim · {einstellungen.wohnortName.replace(" an der Drau", "")}
@@ -63,7 +74,7 @@ export function StartpunktWahl({ hell = false }: { hell?: boolean }) {
           {ortet ? <LoaderCircle className="h-5 w-5 animate-spin" /> : <LocateFixed className="h-5 w-5" />} Wo ich gerade bin
         </button>
         <button type="button" onClick={() => setSuchFenster(true)} className={knopf(startpunkt.art === "anders")} aria-pressed={startpunkt.art === "anders"}>
-          <MapPin className="h-5 w-5" /> {startpunkt.art === "anders" ? startpunkt.name : "Anderer Ort …"}
+          <MapPin className="h-5 w-5" /> {startpunkt.art === "anders" ? startpunkt.name : andererOrtText}
         </button>
       </div>
       {hinweis && (
@@ -77,6 +88,7 @@ export function StartpunktWahl({ hell = false }: { hell?: boolean }) {
         gewaehlt={(o) => {
           setzeStartpunkt({ art: "anders", name: o.name, lat: o.lat, lng: o.lng });
           setSuchFenster(false);
+          nachOrtWahl?.();
         }}
       />
     </div>

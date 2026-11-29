@@ -97,7 +97,12 @@ export const TOUR: TourSchritt[] = [
     seite: "/suchen",
     ziel: '[data-tour="wie-weit"]',
     titel: "Wie weit?",
-    text: "Wie weit du fahren magst – von 10 km bis „Alle“.",
+    text: (
+      <>
+        Wie weit du fahren magst – von <strong>„Nur im Ort“</strong> bis „Alle“. Oben bei <strong>„Wo?“</strong> wählst du dazu einen Ort oder
+        eine Postleitzahl, z. B. Klagenfurt.
+      </>
+    ),
   },
   {
     seite: "/suchen",
