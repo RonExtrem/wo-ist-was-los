@@ -3,7 +3,8 @@ name: Events sammeln (nachts)
 on:
   schedule:
     # Zeiten in UTC. GitHub startet geplante Läufe oft Stunden zu spät oder gar nicht.
-    # Hauptstart kommt darum von Vercel (vercel.json → /api/cron/sammler, ca. 2 Uhr).
+    # Hauptstart kommt darum von Vercel (vercel.json → /api/cron/sammler, ca. 2 Uhr), zweiter Vercel-Start ca. 6 Uhr
+    # für den Fall, dass der Nachtlauf abgebrochen wurde (29.11.2026: GitHub brach ohne Grund nach 1 h 45 ab).
     # Diese Termine sind nur Ersatz und überspringen sich, wenn heute schon gesammelt wurde.
     - cron: "23 1 * * *" # ca. 2:23 Uhr (Winterzeit)
     - cron: "47 3 * * *" # Ersatz: ca. 4:47 Uhr

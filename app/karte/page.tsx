@@ -17,6 +17,7 @@ import {
   Pointer,
   Check,
   ZoomIn,
+  List,
 } from "lucide-react";
 import { useApp } from "@/lib/client/app-zustand";
 import { useEvents } from "@/lib/client/use-events";
@@ -184,6 +185,8 @@ function KartenInhalt() {
   const [umkreisWahl, setUmkreis] = useState<Umkreis | null>(null);
   const umkreis: Umkreis = umkreisWahl ?? einstellungen.umkreisKm;
   const [auswahl, setAuswahl] = useState<string[]>([]);
+  // „alle“ = über den Knopf „N Veranstaltungen“ geöffnet (nächste zuerst), sonst ein Kreis/Punkt (nach Datum)
+  const [alleListe, setAlleListe] = useState(false);
   const [kategorien, setKategorien] = useState<string[]>([]);
   const [blatt, setBlatt] = useState<Blatt>(null);
   const [punktWaehlen, setPunktWaehlen] = useState(false);
@@ -268,8 +271,15 @@ function KartenInhalt() {
     const ids = new Set(auswahl);
     return liste
       .filter((e) => ids.has(e.id))
-      .sort((a, b) => a.beginn.localeCompare(b.beginn));
-  }, [liste, auswahl]);
+      .sort((a, b) =>
+        alleListe
+          ? // wie in „Suchen“: auf ganze km gerundet nächste zuerst, bei gleicher Entfernung das frühere
+            Math.round(a.entfernungKm ?? 9999) - Math.round(b.entfernungKm ?? 9999) || a.beginn.localeCompare(b.beginn)
+          : a.beginn.localeCompare(b.beginn),
+      );
+  }, [liste, auswahl, alleListe]);
+  /** So viele Karten zeigt die Gesamtliste höchstens (sonst wird das Handy langsam) */
+  const MAX_ALLE = 200;
   const mitte = useMemo(
     () => ({ lat: startpunkt.lat, lng: startpunkt.lng, name: startpunkt.name }),
     [startpunkt.lat, startpunkt.lng, startpunkt.name],
@@ -292,8 +302,9 @@ function KartenInhalt() {
       window.history.replaceState(null, "", `${window.location.pathname}${p.size ? `?${p}` : ""}`);
     }
   }, []);
-  const waehle = useCallback((ids: string[], zoom?: () => void) => {
+  const waehle = useCallback((ids: string[], zoom?: () => void, alle = false) => {
     setAuswahl(ids);
+    setAlleListe(alle);
     const p = new URLSearchParams(window.location.search);
     if (ids.length && !p.has("liste")) {
       p.set("liste", "1");
@@ -451,20 +462,32 @@ function KartenInhalt() {
                   <span className="truncate">{kategorieText}</span>
                 </AuswahlKnopf>
               </div>
-              <p className="mx-4 mt-2 inline-flex items-center gap-2 rounded-full bg-flaeche/95 px-3 py-1.5 text-[0.9rem] font-semibold shadow-md ring-1 ring-linie backdrop-blur">
-                {fehler && !laedt ? (
-                  <button type="button" onClick={() => window.location.reload()} className="text-abendsonne">
-                    Laden hat nicht geklappt – antippen zum Neu-Laden
-                  </button>
-                ) : laedt || !events ? (
-                  <>
-                    <LoaderCircle className="h-4 w-4 animate-spin" /> Wird
-                    geladen …
-                  </>
-                ) : (
-                  `${liste.length} ${kategorien.length ? "passende " : ""}Veranstaltungen`
-                )}
-              </p>
+              {!fehler && !laedt && events && liste.length > 0 ? (
+                // Antippen zeigt alle Veranstaltungen im Umkreis als Liste (Michis Wunsch: statt einzeln die Kreise anzutippen)
+                <button
+                  type="button"
+                  onClick={() => waehle(liste.map((e) => e.id), undefined, true)}
+                  className="pointer-events-auto mx-4 mt-2 inline-flex min-h-11 items-center gap-2 rounded-full bg-flaeche/95 px-4 text-[0.95rem] font-semibold shadow-md ring-1 ring-linie backdrop-blur hover:bg-see-zart"
+                >
+                  <List className="h-5 w-5 shrink-0 text-see" />
+                  {`${liste.length} ${kategorien.length ? "passende " : ""}${liste.length === 1 ? "Veranstaltung" : "Veranstaltungen"}`}
+                  <span className="rounded-full bg-see px-2.5 py-0.5 text-[0.85rem] text-white">Liste</span>
+                </button>
+              ) : (
+                <p className="mx-4 mt-2 inline-flex items-center gap-2 rounded-full bg-flaeche/95 px-3 py-1.5 text-[0.9rem] font-semibold shadow-md ring-1 ring-linie backdrop-blur">
+                  {fehler && !laedt ? (
+                    <button type="button" onClick={() => window.location.reload()} className="pointer-events-auto text-abendsonne">
+                      Laden hat nicht geklappt – antippen zum Neu-Laden
+                    </button>
+                  ) : laedt || !events ? (
+                    <>
+                      <LoaderCircle className="h-4 w-4 animate-spin" /> Wird geladen …
+                    </>
+                  ) : (
+                    "Keine Veranstaltungen – größerer Umkreis oder Zeitraum?"
+                  )}
+                </p>
+              )}
               {bereit && !tippGesehen && events && liste.length > 0 && (
                 <div className="pointer-events-auto mx-4 mt-2 flex max-w-sm items-start gap-2 rounded-2xl bg-flaeche/95 p-3 text-[0.95rem] shadow-md ring-1 ring-linie backdrop-blur">
                   <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-see/70 text-[0.8rem] font-bold text-white ring-2 ring-white">
@@ -534,9 +557,11 @@ function KartenInhalt() {
               <div className="mx-auto mb-1 h-1.5 w-12 rounded-full bg-linie" />
               <div className="flex items-center gap-3">
                 <p className="min-w-0 flex-1 truncate font-titel text-xl leading-tight">
-                  {gewaehlt.length === 1
-                    ? "Hier ist was los"
-                    : `${gewaehlt.length} Veranstaltungen`}
+                  {alleListe
+                    ? `${gewaehlt.length} ${gewaehlt.length === 1 ? "Veranstaltung" : "Veranstaltungen"}`
+                    : gewaehlt.length === 1
+                      ? "Hier ist was los"
+                      : `${gewaehlt.length} Veranstaltungen`}
                 </p>
                 <button
                   type="button"
@@ -547,6 +572,9 @@ function KartenInhalt() {
                   <X className="h-6 w-6" />
                 </button>
               </div>
+              {alleListe && (
+                <p className="text-[0.9rem] text-gedaempft">Alle im Umkreis von {startpunkt.name} – die nächsten zuerst</p>
+              )}
               {zoomen && gewaehlt.length > 1 && (
                 <button
                   type="button"
@@ -561,9 +589,14 @@ function KartenInhalt() {
               )}
             </div>
             <ul className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain px-4 pb-4 pt-3">
-              {gewaehlt.map((e, i) => (
+              {(alleListe ? gewaehlt.slice(0, MAX_ALLE) : gewaehlt).map((e, i) => (
                 <EventKarte key={e.id} event={e} index={i} ansicht="liste" mitBild />
               ))}
+              {alleListe && gewaehlt.length > MAX_ALLE && (
+                <li className="rounded-2xl bg-flaeche-2 p-4 text-[0.95rem] text-gedaempft">
+                  Hier die nächsten {MAX_ALLE}. Für alle {gewaehlt.length}: Umkreis oder Zeitraum oben kleiner machen – oder unter „Suchen“.
+                </li>
+              )}
             </ul>
           </div>
         )}
