@@ -59,7 +59,7 @@ const MAX_LISTE = 500;
 /** Diese Angaben in der Adresse setzt „Zurücksetzen“ zurück */
 const FILTER_PARAMETER = ["kat", "land", "region", "gratis", "radius", "zeit"];
 
-/** Die Bereiche im Fenster „Deine Suche“ – Farben wie bei den Kacheln */
+/** Die Bereiche im Fenster „Deine Suche“ – Farben wie in der Karte auf der Seite */
 type AbschnittId = "wo" | "wann" | "weit" | "was" | "darstellung";
 const FARBE: Record<AbschnittId, string> = {
   wo: "var(--see)",
@@ -131,42 +131,15 @@ function Schalter({
   );
 }
 
-/** Eine der vier Kacheln „Wo? · Wann? · Wie weit? · Was?“ – zeigt die aktuelle Wahl, Antippen öffnet „Deine Suche“ */
-function Kachel({
-  onClick,
-  icon: Icon,
-  farbe,
-  frage,
-  wert,
-  tour,
-}: {
-  onClick: () => void;
-  icon: typeof MapPin;
-  farbe: string;
-  frage: string;
-  wert: string;
-  tour?: string;
-}) {
+/** Eine Zeile in der Karte „Deine Suche“: farbiges Symbol + aktuelle Wahl */
+function Wahl({ icon: Icon, farbe, wert }: { icon: typeof MapPin; farbe: string; wert: string }) {
   return (
-    <button
-      type="button"
-      data-tour={tour}
-      onClick={onClick}
-      aria-haspopup="dialog"
-      className="flex min-h-[4.25rem] flex-col justify-between gap-0.5 rounded-3xl px-3 py-2.5 text-left shadow-sm ring-1 ring-linie transition-transform active:scale-[0.98]"
-      style={{ background: `linear-gradient(150deg, color-mix(in oklab, ${farbe} 10%, var(--flaeche)) 0%, var(--flaeche) 70%)` }}
-    >
-      <span className="flex items-center gap-1.5">
-        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-white" style={{ background: farbe }}>
-          <Icon aria-hidden className="h-[0.95rem] w-[0.95rem]" />
-        </span>
-        <span className="min-w-0 flex-1 whitespace-nowrap text-[0.9rem] font-bold" style={{ color: farbe }}>
-          {frage}
-        </span>
-        <ChevronDown aria-hidden className="h-4 w-4 shrink-0 text-gedaempft" />
+    <span className="flex min-w-0 items-center gap-2">
+      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-white" style={{ background: farbe }}>
+        <Icon aria-hidden className="h-4 w-4" />
       </span>
-      <span className="line-clamp-2 text-[1rem] font-semibold leading-snug [overflow-wrap:anywhere]">{wert}</span>
-    </button>
+      <span className="min-w-0 flex-1 text-[0.98rem] font-semibold leading-snug [overflow-wrap:anywhere]">{wert}</span>
+    </span>
   );
 }
 
@@ -409,7 +382,7 @@ export function SuchSeite() {
   const etwasGefiltert = FILTER_PARAMETER.some((p) => params.has(p));
   const zuruecksetzen = () => setze(Object.fromEntries(FILTER_PARAMETER.map((p) => [p, null])));
 
-  // ── Texte für Kacheln, Fenster-Köpfe und die mitlaufende Zeile „Deine Auswahl“ ──
+  // ── Texte für die Karte, Fenster-Köpfe und die mitlaufende Zeile „Deine Auswahl“ ──
   const ortText = startpunkt.art === "daheim" ? `Daheim · ${startpunkt.name.replace(" an der Drau", "")}` : startpunkt.name;
   const zeitText = ZEITEN.find((z) => z.id === zeit)?.text ?? "";
   const regionName = (id: string) => REGIONEN[landVonRegion(id) ?? ""]?.liste.find((r) => r.id === id)?.name ?? id;
@@ -455,7 +428,7 @@ export function SuchSeite() {
           ? "Nichts gefunden – trotzdem schließen"
           : `${events.length} ${events.length === 1 ? "Veranstaltung" : "Veranstaltungen"} anzeigen`;
 
-  // Mitlaufende Zeile erst zeigen, wenn die Kacheln aus dem Bild gescrollt sind
+  // Mitlaufende Zeile erst zeigen, wenn die Karte „Deine Suche“ aus dem Bild gescrollt ist
   const filterBereich = useRef<HTMLDivElement>(null);
   const [filterWeg, setFilterWeg] = useState(false);
   useEffect(() => {
@@ -550,15 +523,31 @@ export function SuchSeite() {
       )}
 
       <div ref={filterBereich} className="mt-4">
-        {/* Vier Kacheln: Wo? · Wann? · Wie weit? · Was? – antippen öffnet „Deine Suche“ beim passenden Bereich */}
-        <div className="grid grid-cols-2 gap-2">
-          <Kachel onClick={() => oeffnen("wo")} icon={MapPin} farbe={FARBE.wo} frage="Wo?" wert={ortText} />
-          <Kachel onClick={() => oeffnen("wann")} icon={CalendarDays} farbe={FARBE.wann} frage="Wann?" wert={zeitText} tour="wann" />
-          <Kachel onClick={() => oeffnen("weit")} icon={MoveHorizontal} farbe={FARBE.weit} frage="Wie weit?" wert={weitText} tour="wie-weit" />
-          <Kachel onClick={() => oeffnen("was")} icon={Shapes} farbe={FARBE.was} frage="Was?" wert={wasText} tour="mehr-filter" />
-        </div>
+        {/* Eine Karte zeigt die ganze Suche – antippen öffnet „Deine Suche“ (Michi: vier Kacheln, die alle dasselbe öffnen, wirken komisch) */}
+        <button
+          type="button"
+          data-tour="such-karte"
+          onClick={() => oeffnen(null)}
+          aria-haspopup="dialog"
+          aria-label={`Deine Suche: ${auswahl.join(", ")}. Antippen zum Ändern`}
+          className="block w-full rounded-3xl p-3 text-left shadow-sm ring-1 ring-linie transition-transform active:scale-[0.99]"
+          style={{ background: "linear-gradient(150deg, color-mix(in oklab, var(--see) 10%, var(--flaeche)) 0%, var(--flaeche) 75%)" }}
+        >
+          <span className="mb-2 flex items-center gap-2">
+            <span className="flex-1 font-titel text-[1.25rem] leading-tight">Deine Suche</span>
+            <span className="flex items-center gap-1 rounded-full bg-see px-3 py-1.5 text-[0.9rem] font-bold text-white">
+              <Pencil aria-hidden className="h-4 w-4" /> Ändern
+            </span>
+          </span>
+          <span className="grid grid-cols-2 gap-x-3 gap-y-2">
+            <Wahl icon={MapPin} farbe={FARBE.wo} wert={ortText} />
+            <Wahl icon={MoveHorizontal} farbe={FARBE.weit} wert={weitText} />
+            <Wahl icon={CalendarDays} farbe={FARBE.wann} wert={zeitText} />
+            <Wahl icon={Shapes} farbe={FARBE.was} wert={wasText} />
+          </span>
+        </button>
 
-        {/* Nur was keine Kachel zeigt – zum schnellen Wegnehmen */}
+        {/* Nur was die Karte nicht zeigt – zum schnellen Wegnehmen */}
         {(gratis || etwasGefiltert) && (
           <div className="mt-2 flex flex-wrap items-center gap-2">
             {gratis && (

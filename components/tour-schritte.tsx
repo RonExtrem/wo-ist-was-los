@@ -89,35 +89,13 @@ export const TOUR: TourSchritt[] = [
   },
   {
     seite: "/suchen",
-    ziel: '[data-tour="wann"]',
-    titel: "Wo? · Wann? · Wie weit? · Was?",
+    ziel: '[data-tour="such-karte"]',
+    titel: "Deine Suche",
     text: (
       <>
-        Vier Kacheln – jede zeigt, was gerade gewählt ist. Antippen öffnet unten das Fenster <strong>„Deine Suche“</strong>, dort ist alles
-        an einem Ort. <strong>Wann?</strong> ist der Zeitraum: heute & morgen, Wochenende oder länger.
-      </>
-    ),
-  },
-  {
-    seite: "/suchen",
-    ziel: '[data-tour="wie-weit"]',
-    titel: "Wie weit?",
-    text: (
-      <>
-        Wie weit du fahren magst – von <strong>„Nur im Ort“</strong> bis „Alle“, oder gleich ein ganzes <strong>Bundesland</strong>. Bei{" "}
-        <strong>„Wo?“</strong> wählst du dazu einen Ort oder eine Postleitzahl, z. B. Klagenfurt.
-      </>
-    ),
-  },
-  {
-    seite: "/suchen",
-    ziel: '[data-tour="mehr-filter"]',
-    titel: "Genauer eingrenzen",
-    text: (
-      <>
-        Bei <strong>„Was?“</strong> wählst du Themen, z. B. <strong>Musik & Konzerte</strong> – mit „Nach Richtung wählen“ auch nur
-        Schlager, Rock, DJ … Unten im Fenster zeigt der große Knopf, wie viele Veranstaltungen passen. Beim Runterscrollen steht oben
-        immer, was du gewählt hast.
+        Hier steht, was gerade gewählt ist: <strong>Wo</strong>, <strong>wie weit</strong>, <strong>wann</strong> und <strong>was</strong>.
+        Antippen öffnet unten ein Fenster, dort änderst du alles an einem Ort – auch ein ganzes Bundesland oder nur Schlager. Der große
+        Knopf unten zeigt, wie viele Veranstaltungen passen. Beim Runterscrollen läuft deine Auswahl oben mit.
       </>
     ),
   },
