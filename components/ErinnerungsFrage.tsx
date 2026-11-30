@@ -2,9 +2,11 @@
 
 import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { BellRing, Heart } from "lucide-react";
+import { BellRing, ChevronDown, Heart } from "lucide-react";
 import { useApp } from "@/lib/client/app-zustand";
 import { pushEinschalten, pushMoeglich, pushStatus } from "@/lib/client/push";
+import { STANDARD_TAGE, tageText } from "@/lib/erinnerung-zeiten";
+import { ErinnerungsZeitWahl } from "@/components/ErinnerungsZeitWahl";
 
 /** Nach dem Herz: „Soll ich dich erinnern?“ – Ja / Nein, nur merken. Eigener Dialog, kein Browser-Popup. */
 export function ErinnerungsFrage() {
@@ -12,15 +14,20 @@ export function ErinnerungsFrage() {
   const [nichtMehrFragen, setNichtMehrFragen] = useState(false);
   const [laeuft, setLaeuft] = useState(false);
   const [blockiert, setBlockiert] = useState(false);
+  // Wann erinnern? Standard: Vortag + am Tag – auf Wunsch eigene Zeitpunkte (Michi: „1 Woche vorher, 3 Tage vorher …“)
+  const [tage, setTage] = useState<number[]>(STANDARD_TAGE);
+  const [zeitenOffen, setZeitenOffen] = useState(false);
 
   const fertig = () => {
     setNichtMehrFragen(false);
     setBlockiert(false);
+    setTage(STANDARD_TAGE);
+    setZeitenOffen(false);
     schliesseFrage();
   };
 
   const ja = async () => {
-    if (!frageFuer) return;
+    if (!frageFuer || !tage.length) return;
     setLaeuft(true);
     // Benachrichtigungen noch nicht an (Erlaubnis fehlt oder das Abo wurde ausgeschaltet)? Dann jetzt einschalten
     let pushAn = false;
@@ -37,13 +44,13 @@ export function ErinnerungsFrage() {
       }
     }
     setLaeuft(false);
-    setzeErinnerung(frageFuer, true);
+    setzeErinnerung(frageFuer, true, tage);
     if (nichtMehrFragen) setzeEinstellungen({ erinnerungFragen: false, neueOhneErinnerung: false });
     zeigeHinweis(
       !pushMoeglich()
         ? "Gemerkt ♥ Auf diesem Gerät gehen leider keine Benachrichtigungen."
         : pushAn
-          ? "Erinnerung ist eingestellt ✓ Vortag ca. 18 Uhr und am Tag ca. 8 Uhr."
+          ? `Erinnerung ist eingestellt ✓ ${tageText(tage)}.`
           : "Gemerkt ♥ Aber die Benachrichtigungen sind noch aus – unter Einstellungen einschalten, dann kommt die Erinnerung."
     );
     fertig();
@@ -75,7 +82,7 @@ export function ErinnerungsFrage() {
             animate={{ y: 0 }}
             exit={{ y: 60 }}
             onClick={(e) => e.stopPropagation()}
-            className="mx-auto w-full max-w-xl rounded-t-[2rem] bg-flaeche px-6 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] pt-6 shadow-karte"
+            className="mx-auto max-h-[92dvh] w-full max-w-xl overflow-y-auto overscroll-contain rounded-t-[2rem] bg-flaeche px-6 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] pt-6 shadow-karte"
           >
             <span className="flex h-14 w-14 items-center justify-center rounded-full bg-abendsonne-zart text-abendsonne">
               <Heart className="h-7 w-7" fill="currentColor" />
@@ -83,9 +90,30 @@ export function ErinnerungsFrage() {
             <h2 id="erinnerungs-frage-titel" className="font-titel mt-3 text-2xl">
               Gemerkt! Soll ich dich erinnern?
             </h2>
-            <p className="mt-2 text-gedaempft">
-              Dann kommt am Vortag um ca. 18 Uhr und am Tag selbst um ca. 8 Uhr eine kurze Nachricht.
-            </p>
+            <p className="mt-2 text-gedaempft">Dann kommt rechtzeitig eine kurze Nachricht aufs Handy.</p>
+
+            {/* Wann? – zugeklappt steht der Standard da, aufgeklappt kann man selbst wählen */}
+            <button
+              type="button"
+              aria-expanded={zeitenOffen}
+              onClick={() => setZeitenOffen((o) => !o)}
+              className="mt-3 flex min-h-14 w-full items-center gap-3 rounded-2xl bg-see-zart px-4 text-left"
+            >
+              <BellRing aria-hidden className="h-5 w-5 shrink-0 text-see" />
+              <span className="min-w-0 flex-1">
+                <span className="block text-[0.85rem] font-semibold text-see">Wann erinnern?</span>
+                <span className="block font-semibold leading-snug">{tage.length ? tageText(tage) : "Noch nichts gewählt"}</span>
+              </span>
+              <span className="flex shrink-0 items-center gap-1 text-[0.9rem] font-semibold text-see">
+                {zeitenOffen ? "Fertig" : "Ändern"}
+                <ChevronDown aria-hidden className={`h-5 w-5 transition-transform ${zeitenOffen ? "rotate-180" : ""}`} />
+              </span>
+            </button>
+            {zeitenOffen && (
+              <div className="mt-3">
+                <ErinnerungsZeitWahl gewaehlt={tage} aendern={setTage} />
+              </div>
+            )}
             {blockiert && (
               <p className="mt-3 rounded-2xl bg-abendsonne-zart p-3 font-semibold text-abendsonne">
                 Benachrichtigungen sind am Handy für diese App gesperrt. Erlauben kannst du sie in den Handy-Einstellungen → Apps → „Wo is wos
@@ -96,11 +124,11 @@ export function ErinnerungsFrage() {
               <button
                 type="button"
                 onClick={ja}
-                disabled={laeuft}
+                disabled={laeuft || !tage.length}
                 className="flex min-h-16 items-center justify-center gap-3 rounded-2xl bg-see text-lg font-bold text-white shadow-karte disabled:opacity-60"
               >
                 <BellRing className="h-6 w-6" />
-                {laeuft ? "Einen Moment …" : "Ja, erinnere mich"}
+                {laeuft ? "Einen Moment …" : tage.length ? "Ja, erinnere mich" : "Bitte einen Zeitpunkt wählen"}
               </button>
               <button
                 type="button"

@@ -3,10 +3,11 @@ import { sql } from "./db";
 import { sendePush, type Nachricht } from "./push-server";
 import { tagText, wienStunde, zeitText } from "./datum";
 import { NOCH_NICHT_VORBEI_SQL } from "./events-server";
+import { STANDARD_TAGE, erinnerungsArt, wannText } from "./erinnerung-zeiten";
 
 // Was die App wann verschickt (Zeiten in Wien):
 //   Morgens ~8 Uhr:  Erinnerung „Heute“, Absagen/Terminänderungen, „Neu für dich“, Quellen-Warnung an Michi
-//   Abends ~18 Uhr:  Erinnerung „Morgen“, donnerstags der Wochenend-Tipp
+//   Abends ~18 Uhr:  Erinnerung „Morgen“ / „In 3 Tagen“ / „In einer Woche“ … (eigene Zeitpunkte), donnerstags der Wochenend-Tipp
 // Nachtruhe 21–8 Uhr: außerhalb dieser Zeit wird nichts verschickt.
 
 export type Bericht = Record<string, number | string>;
@@ -42,44 +43,53 @@ interface ErinnerungsZeile {
   beginn: string;
   ende: string | null;
   ganztaegig: boolean;
+  tage: number;
 }
 
-/** Erinnerung an gemerkte Events, die heute (art=am_tag) bzw. morgen (art=vortag) beginnen. */
-async function erinnerungen(art: "am_tag" | "vortag"): Promise<number> {
+/**
+ * Erinnerungen an gemerkte Events. Jede gemerkte Veranstaltung hat ihre Zeitpunkte in Tagen vorher
+ * (Standard: Vortag + am Tag). Morgens geht „am Tag selbst“ (0), abends alles andere (1 = morgen, 3, 7, 14 …).
+ */
+async function erinnerungen(runde: "morgen" | "abend"): Promise<number> {
   const db = sql();
-  const tagPlus = art === "vortag" ? 1 : 0;
   const zeilen = (await db.query(
-    `SELECT f.geraet_id, e.id, e.titel, e.ort_name, e.beginn, e.ende, e.ganztaegig
+    `SELECT f.geraet_id, e.id, e.titel, e.ort_name, e.beginn, e.ende, e.ganztaegig, t.tage
        FROM favoriten f
        JOIN events e ON e.id = f.event_id
        JOIN einstellungen s ON s.geraet_id = f.geraet_id
+       CROSS JOIN LATERAL unnest(coalesce(f.erinnerung_tage, $1::smallint[])) AS t(tage)
       WHERE s.erinnern AND f.erinnern
         AND ${mitAbo("f.geraet_id")}
         AND e.status IN ('aktiv', 'geaendert')
-        AND (e.beginn AT TIME ZONE 'Europe/Vienna')::date = (now() AT TIME ZONE 'Europe/Vienna')::date + $1::int
+        AND (CASE WHEN $2 THEN t.tage = 0 ELSE t.tage >= 1 END)
+        AND (e.beginn AT TIME ZONE 'Europe/Vienna')::date = (now() AT TIME ZONE 'Europe/Vienna')::date + t.tage
         AND NOT EXISTS (SELECT 1 FROM erinnerungen r WHERE r.geraet_id = f.geraet_id AND r.event_id = e.id
-                         AND r.art = $2 AND r.gesendet_am IS NOT NULL)
-      ORDER BY e.beginn`,
-    [tagPlus, art]
+                         AND r.art = (CASE t.tage WHEN 0 THEN 'am_tag' WHEN 1 THEN 'vortag' ELSE 'tage_' || t.tage END)
+                         AND r.gesendet_am IS NOT NULL)
+      ORDER BY t.tage, e.beginn`,
+    [STANDARD_TAGE, runde === "morgen"]
   )) as ErinnerungsZeile[];
 
   let gesendet = 0;
   for (const [geraet, liste] of nachGeraet(zeilen)) {
-    const wann = art === "vortag" ? "Morgen" : "Heute";
     const e = liste[0];
+    // Alle gleich weit weg → „Morgen: …“ / „In einer Woche: …“; sonst eine Sammelnachricht
+    const gleich = liste.every((x) => x.tage === e.tage);
     const n: Nachricht =
       liste.length === 1
         ? {
-            title: `${wann}: ${kurz(e.titel, 70)}`,
-            body: `${zeitText({ beginn: new Date(e.beginn).toISOString(), ende: e.ende ? new Date(e.ende).toISOString() : null, ganztaegig: e.ganztaegig })} · ${e.ort_name}`,
+            title: `${wannText(e.tage)}: ${kurz(e.titel, 70)}`,
+            body: `${e.tage >= 2 ? `${tagText(new Date(e.beginn).toISOString())} · ` : ""}${zeitText({ beginn: new Date(e.beginn).toISOString(), ende: e.ende ? new Date(e.ende).toISOString() : null, ganztaegig: e.ganztaegig })} · ${e.ort_name}`,
             url: `/event/${e.id}`,
             tag: `erinnerung-${e.id}`,
           }
         : {
-            title: `${wann} ist was los: ${liste.length} gemerkte Veranstaltungen`,
-            body: liste.map((x) => kurz(x.titel, 40)).join(" · "),
+            title: gleich
+              ? `${wannText(e.tage)} ist was los: ${liste.length} gemerkte Veranstaltungen`
+              : `Bald ist was los: ${liste.length} gemerkte Veranstaltungen`,
+            body: liste.map((x) => (gleich ? kurz(x.titel, 40) : `${wannText(x.tage)}: ${kurz(x.titel, 34)}`)).join(" · "),
             url: "/meine",
-            tag: `erinnerung-${art}`,
+            tag: `erinnerung-${runde}`,
           };
     if ((await sendePush(geraet, n, "erinnerung")) > 0) {
       gesendet++;
@@ -87,7 +97,7 @@ async function erinnerungen(art: "am_tag" | "vortag"): Promise<number> {
         await db.query(
           `INSERT INTO erinnerungen (geraet_id, event_id, zeitpunkt, art, gesendet_am) VALUES ($1, $2, now(), $3, now())
            ON CONFLICT (geraet_id, event_id, art) DO UPDATE SET gesendet_am = now()`,
-          [geraet, x.id, art]
+          [geraet, x.id, erinnerungsArt(x.tage)]
         );
       }
     }
@@ -269,7 +279,7 @@ async function sicher(name: string, bericht: Bericht, f: () => Promise<number>) 
 export async function morgenRunde(): Promise<Bericht> {
   const bericht: Bericht = {};
   if (nachtruhe()) return { uebersprungen: "Nachtruhe" };
-  await sicher("heute", bericht, () => erinnerungen("am_tag"));
+  await sicher("heute", bericht, () => erinnerungen("morgen"));
   await sicher("aenderungen", bericht, aenderungen);
   await sicher("neuFuerDich", bericht, neuFuerDich);
   await sicher("admin", bericht, adminWarnungen);
@@ -279,7 +289,7 @@ export async function morgenRunde(): Promise<Bericht> {
 export async function abendRunde(): Promise<Bericht> {
   const bericht: Bericht = {};
   if (nachtruhe()) return { uebersprungen: "Nachtruhe" };
-  await sicher("morgen", bericht, () => erinnerungen("vortag"));
+  await sicher("morgen", bericht, () => erinnerungen("abend"));
   if (wochentagWien() === 4) await sicher("wochenende", bericht, wochenendTipp);
   return bericht;
 }

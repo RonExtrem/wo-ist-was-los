@@ -4,6 +4,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { STANDARD_INTERESSEN } from "@/lib/kategorien";
 import { pushAboErneuern, pushMoeglich } from "./push";
+import { STANDARD_TAGE, istStandard } from "@/lib/erinnerung-zeiten";
 
 export interface Einstellungen {
   /** Vorname – jedes Handy ist das Profil einer Person */
@@ -65,6 +66,7 @@ const SCHLUESSEL = {
   start: "wiwl-startpunkt",
   fav: "wiwl-favoriten",
   ohneErinnerung: "wiwl-ohne-erinnerung",
+  erinnerungTage: "wiwl-erinnerung-tage",
 };
 
 function lies<T>(k: string, ersatz: T): T {
@@ -95,7 +97,10 @@ interface AppZustand {
   /** Nach dem ersten Herz einmal fragen, ob erinnert werden soll */
   /** Gemerkte Veranstaltungen, an die NICHT erinnert werden soll */
   ohneErinnerung: Set<string>;
-  setzeErinnerung: (eventId: string, an: boolean) => void;
+  /** Erinnerung an/aus – mit `tage` auch eigene Zeitpunkte (Tage vorher, 0 = am Tag; Standard = Vortag + am Tag) */
+  setzeErinnerung: (eventId: string, an: boolean, tage?: number[]) => void;
+  /** Wann an diese Veranstaltung erinnert wird (Tage vorher) */
+  erinnerungsTage: (eventId: string) => number[];
   /** Nach dem Herz: Frage „erinnern oder nur merken?“ für dieses Event */
   frageFuer: string | null;
   schliesseFrage: () => void;
@@ -117,6 +122,8 @@ export function AppZustandProvider({ children }: { children: ReactNode }) {
   }, [favoriten]);
   const [frageFuer, setFrageFuer] = useState<string | null>(null);
   const [ohneErinnerung, setOhne] = useState<Set<string>>(new Set());
+  // Nur Veranstaltungen mit eigenen Zeiten – alle anderen haben den Standard
+  const [eigeneTage, setEigeneTage] = useState<Record<string, number[]>>({});
   const [hinweis, setHinweis] = useState<{ id: number; text: string } | null>(null);
   const hinweisTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const zeigeHinweis = useCallback((text: string) => {
@@ -172,6 +179,7 @@ export function AppZustandProvider({ children }: { children: ReactNode }) {
     try {
       setFav(new Set(JSON.parse(localStorage.getItem(SCHLUESSEL.fav) ?? "[]")));
       setOhne(new Set(JSON.parse(localStorage.getItem(SCHLUESSEL.ohneErinnerung) ?? "[]")));
+      setEigeneTage(JSON.parse(localStorage.getItem(SCHLUESSEL.erinnerungTage) ?? "{}"));
     } catch {
       /* egal */
     }
@@ -180,8 +188,10 @@ export function AppZustandProvider({ children }: { children: ReactNode }) {
     pushAboErneuern(api).catch(() => {});
     api("/api/favoriten")
       .then((r) => (r.ok ? r.json() : null))
-      .then((d: { ids: string[]; ohneErinnerung?: string[] } | null) => {
+      .then((d: { ids: string[]; ohneErinnerung?: string[]; tage?: Record<string, number[]> } | null) => {
         if (d) {
+          setEigeneTage(d.tage ?? {});
+          schreib(SCHLUESSEL.erinnerungTage, d.tage ?? {});
           setFav(new Set(d.ids));
           setOhne(new Set(d.ohneErinnerung ?? []));
           schreib(SCHLUESSEL.ohneErinnerung, d.ohneErinnerung ?? []);
@@ -228,7 +238,18 @@ export function AppZustandProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const setzeErinnerung = useCallback(
-    (eventId: string, an: boolean) => {
+    (eventId: string, an: boolean, tage?: number[]) => {
+      // Eigene Zeiten merken (Standard = kein Eintrag)
+      const eigene = tage && tage.length && !istStandard(tage) ? [...tage].sort((a, b) => b - a) : null;
+      if (tage) {
+        setEigeneTage((alt) => {
+          const neu = { ...alt };
+          if (eigene) neu[eventId] = eigene;
+          else delete neu[eventId];
+          schreib(SCHLUESSEL.erinnerungTage, neu);
+          return neu;
+        });
+      }
       setOhne((alt) => {
         const neu = new Set(alt);
         if (an) neu.delete(eventId);
@@ -236,10 +257,14 @@ export function AppZustandProvider({ children }: { children: ReactNode }) {
         schreib(SCHLUESSEL.ohneErinnerung, [...neu]);
         return neu;
       });
-      api("/api/favoriten", { method: "PATCH", body: JSON.stringify({ eventId, erinnern: an }) }).catch(() => {});
+      api("/api/favoriten", {
+        method: "PATCH",
+        body: JSON.stringify(tage ? { eventId, erinnern: an, tage: eigene } : { eventId, erinnern: an }),
+      }).catch(() => {});
     },
     [api]
   );
+  const erinnerungsTage = useCallback((eventId: string) => eigeneTage[eventId] ?? STANDARD_TAGE, [eigeneTage]);
 
   const merken = useCallback(
     (eventId: string) => {
@@ -270,6 +295,15 @@ export function AppZustandProvider({ children }: { children: ReactNode }) {
         schreib(SCHLUESSEL.ohneErinnerung, [...neu]);
         return neu;
       });
+      // Nicht mehr gemerkt → eigene Erinnerungszeiten auch weg (der Server löscht den ganzen Eintrag)
+      if (warSchon)
+        setEigeneTage((alt) => {
+          if (!(eventId in alt)) return alt;
+          const neu = { ...alt };
+          delete neu[eventId];
+          schreib(SCHLUESSEL.erinnerungTage, neu);
+          return neu;
+        });
       setFav((alt) => {
         const neu = new Set(alt);
         if (warSchon) neu.delete(eventId);
@@ -288,8 +322,8 @@ export function AppZustandProvider({ children }: { children: ReactNode }) {
   const schliesseFrage = useCallback(() => setFrageFuer(null), []);
 
   const wert = useMemo(
-    () => ({ bereit, einstellungen, setzeEinstellungen, startpunkt, setzeStartpunkt, favoriten, merken, api, ohneErinnerung, setzeErinnerung, frageFuer, schliesseFrage, hinweis, zeigeHinweis }),
-    [bereit, einstellungen, setzeEinstellungen, startpunkt, setzeStartpunkt, favoriten, merken, api, ohneErinnerung, setzeErinnerung, frageFuer, schliesseFrage, hinweis, zeigeHinweis]
+    () => ({ bereit, einstellungen, setzeEinstellungen, startpunkt, setzeStartpunkt, favoriten, merken, api, ohneErinnerung, setzeErinnerung, erinnerungsTage, frageFuer, schliesseFrage, hinweis, zeigeHinweis }),
+    [bereit, einstellungen, setzeEinstellungen, startpunkt, setzeStartpunkt, favoriten, merken, api, ohneErinnerung, setzeErinnerung, erinnerungsTage, frageFuer, schliesseFrage, hinweis, zeigeHinweis]
   );
   return <Ctx.Provider value={wert}>{children}</Ctx.Provider>;
 }

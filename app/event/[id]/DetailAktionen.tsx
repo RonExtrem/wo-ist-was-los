@@ -3,12 +3,15 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
-import { ArrowLeft, BellOff, BellRing, CalendarPlus, ExternalLink, Route, Share2, Check } from "lucide-react";
+import { ArrowLeft, BellOff, BellRing, CalendarPlus, ExternalLink, Route, Share2, Check, Clock } from "lucide-react";
 import { pushEinschalten, pushMoeglich, pushStatus } from "@/lib/client/push";
 import type { EventDetail } from "@/lib/event-typ";
 import { useApp } from "@/lib/client/app-zustand";
 import { HerzKnopf } from "@/components/HerzKnopf";
 import { KategorieBild } from "@/components/KategorieBild";
+import { UntenBlatt } from "@/components/UntenBlatt";
+import { ErinnerungsZeitWahl } from "@/components/ErinnerungsZeitWahl";
+import { tageText } from "@/lib/erinnerung-zeiten";
 
 /** Name der Webseite aus einem Link – ein kaputter Link (z. B. selbst eingetragen) darf die Seite nicht abstürzen lassen. */
 function hostVon(url: string): string {
@@ -66,12 +69,19 @@ function kalenderLink(e: EventDetail): string {
 
 export function DetailAktionen({ event: e }: { event: EventDetail }) {
   const [geteilt, setGeteilt] = useState(false);
-  const { favoriten, merken, ohneErinnerung, setzeErinnerung, einstellungen, setzeEinstellungen, zeigeHinweis, api } = useApp();
+  const { favoriten, merken, ohneErinnerung, setzeErinnerung, erinnerungsTage, einstellungen, setzeEinstellungen, zeigeHinweis, api } = useApp();
   const gemerkt = favoriten.has(e.id);
   const mitErinnerung = einstellungen.erinnern && !ohneErinnerung.has(e.id);
+  // Fenster „Wann erinnern?“ – eigene Zeitpunkte für diese Veranstaltung
+  const [zeitenOffen, setZeitenOffen] = useState(false);
+  const [entwurf, setEntwurf] = useState<number[]>([]);
+  const zeitenOeffnen = () => {
+    setEntwurf(erinnerungsTage(e.id));
+    setZeitenOffen(true);
+  };
 
-  const erinnerungUmschalten = async () => {
-    if (mitErinnerung) {
+  const erinnerungUmschalten = async (tage?: number[]) => {
+    if (mitErinnerung && !tage) {
       setzeErinnerung(e.id, false);
       zeigeHinweis("Erinnerung ist aus – bleibt aber gemerkt.");
       return;
@@ -89,8 +99,14 @@ export function DetailAktionen({ event: e }: { event: EventDetail }) {
     }
     // Erst wenn Benachrichtigungen wirklich gehen, Erinnerungen allgemein einschalten
     if (!einstellungen.erinnern) setzeEinstellungen({ erinnern: true });
-    setzeErinnerung(e.id, true);
-    zeigeHinweis("Erinnerung ist eingestellt ✓");
+    setzeErinnerung(e.id, true, tage);
+    zeigeHinweis(`Erinnerung ist eingestellt ✓ ${tageText(tage ?? erinnerungsTage(e.id))}.`);
+  };
+  const zeitenSpeichern = async () => {
+    if (!entwurf.length) return;
+    setZeitenOffen(false);
+    // Waren die Erinnerungen aus, gleich einschalten (inkl. Benachrichtigungs-Erlaubnis)
+    await erinnerungUmschalten(entwurf);
   };
   const original = e.links[0];
   const quelleName = original?.quelle ?? (original ? hostVon(original.url) : "");
@@ -150,22 +166,52 @@ export function DetailAktionen({ event: e }: { event: EventDetail }) {
       </motion.button>
 
       {gemerkt && (
-        <button
-          type="button"
-          onClick={erinnerungUmschalten}
-          aria-pressed={mitErinnerung}
-          className={`-mt-1 flex min-h-14 w-full items-center gap-3 rounded-2xl px-4 text-left ring-1 transition-colors ${
-            mitErinnerung ? "bg-see-zart ring-see/40" : "bg-flaeche ring-linie"
-          }`}
-        >
-          {mitErinnerung ? <BellRing className="h-6 w-6 shrink-0 text-see" /> : <BellOff className="h-6 w-6 shrink-0 text-gedaempft" />}
-          <span>
-            <span className="block font-semibold">{mitErinnerung ? "Erinnerung ist an" : "Keine Erinnerung"}</span>
-            <span className="block text-[0.9rem] text-gedaempft">
-              {mitErinnerung ? "Vortag ca. 18 Uhr und am Tag ca. 8 Uhr – antippen zum Abschalten" : "Antippen, um doch erinnert zu werden"}
+        <div className="-mt-1 flex flex-col gap-2">
+          <button
+            type="button"
+            onClick={() => erinnerungUmschalten()}
+            aria-pressed={mitErinnerung}
+            className={`flex min-h-14 w-full items-center gap-3 rounded-2xl px-4 text-left ring-1 transition-colors ${
+              mitErinnerung ? "bg-see-zart ring-see/40" : "bg-flaeche ring-linie"
+            }`}
+          >
+            {mitErinnerung ? <BellRing className="h-6 w-6 shrink-0 text-see" /> : <BellOff className="h-6 w-6 shrink-0 text-gedaempft" />}
+            <span>
+              <span className="block font-semibold">{mitErinnerung ? "Erinnerung ist an" : "Keine Erinnerung"}</span>
+              <span className="block text-[0.9rem] text-gedaempft">
+                {mitErinnerung ? `${tageText(erinnerungsTage(e.id))} – antippen zum Abschalten` : "Antippen, um doch erinnert zu werden"}
+              </span>
             </span>
-          </span>
-        </button>
+          </button>
+          {/* Eigene Zeitpunkte: z. B. 1 Woche vorher, 3 Tage vorher … */}
+          <button
+            type="button"
+            onClick={zeitenOeffnen}
+            aria-haspopup="dialog"
+            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-flaeche font-semibold text-see ring-1 ring-linie"
+          >
+            <Clock aria-hidden className="h-5 w-5" /> {mitErinnerung ? "Zeitpunkte ändern" : "Erinnern – Zeitpunkte wählen"}
+          </button>
+          <UntenBlatt
+            offen={zeitenOffen}
+            titel="Wann erinnern?"
+            schliessen={() => setZeitenOffen(false)}
+            fuss={
+              <button
+                type="button"
+                onClick={zeitenSpeichern}
+                disabled={!entwurf.length}
+                className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-see text-lg font-bold text-white shadow disabled:opacity-60"
+              >
+                <BellRing aria-hidden className="h-5 w-5" />
+                {entwurf.length ? "Speichern" : "Bitte einen Zeitpunkt wählen"}
+              </button>
+            }
+          >
+            <p className="mb-3 text-gedaempft">Am Tag selbst kommt die Nachricht in der Früh, sonst am Abend.</p>
+            <ErinnerungsZeitWahl gewaehlt={entwurf} aendern={setEntwurf} />
+          </UntenBlatt>
+        </div>
       )}
 
       <div className="flex gap-3">
