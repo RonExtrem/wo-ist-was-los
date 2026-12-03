@@ -59,6 +59,9 @@ export function SuchSeite() {
     };
   }, [bereit, stunde, startpunkt.lat, startpunkt.lng, zeit, datum, bisDatum, wirksam, q, sort]);
   const { events, fehler, laedt } = useEvents(abfrage);
+  // Datum mehr als 60 Tage voraus?
+  // (gemessen an der Stunde aus useStunde – „jetzt“ darf beim Zeichnen nicht direkt abgefragt werden)
+  const weitWeg = zeit === "datum" && !!datum && !!stunde && new Date(`${datum}T12:00:00`).getTime() - new Date(`${stunde}:00:00Z`).getTime() > 60 * 86_400_000;
 
   // Gleiche Veranstaltung an mehreren Tagen → eine Karte mit „+N weitere Termine“ (abschaltbar)
   const zusammenfassen = einstellungen.termineZusammenfassen !== false;
@@ -284,6 +287,13 @@ export function SuchSeite() {
               ))}
             </div>
           </div>
+        )}
+        {/* Gewähltes Datum weit in der Zukunft: dort ist meist noch wenig eingetragen */}
+        {events && !laedt && zeit === "datum" && weitWeg && events.length < 15 && (
+          <p className="mb-3 rounded-2xl bg-abendsonne-zart p-4 text-[0.95rem] leading-snug text-abendsonne">
+            Für dieses Datum sind erst wenige Veranstaltungen eingetragen – viele Veranstalter melden ihre Termine erst ein paar Wochen vorher. Die App
+            sammelt jede Nacht neu, schau später nochmal rein.
+          </p>
         )}
         {events?.length === 0 && !laedt && (
           <div className="rounded-3xl bg-flaeche-2 p-6 text-center">

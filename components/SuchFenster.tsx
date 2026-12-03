@@ -12,6 +12,7 @@ import { UMKREISE, ZEITEN, suchZeitraum, type Suche } from "@/lib/client/suche";
 import { ANSICHTEN, AnsichtWahl } from "@/components/EventListe";
 import { StartpunktWahl } from "@/components/StartpunktWahl";
 import { ThemenWahl } from "@/components/ThemenWahl";
+import { KalenderBereich, tageZwischen } from "@/components/KalenderBereich";
 import { UntenBlatt } from "@/components/UntenBlatt";
 import { KATEGORIEN, MUSIK_GRUPPE, MUSIK_IDS, istMusik } from "@/lib/kategorien";
 import { LAENDER } from "@/lib/event-typ";
@@ -255,49 +256,26 @@ export function ModusWahl({ nurAuswahl, setzeModus }: { nurAuswahl: boolean; set
   );
 }
 
-/** Eigenes Datum: „Am“ (ein Tag) und optional „bis“ (mehrere Tage). Handy zeigt dafür seinen Kalender. */
+/** Eigenes Datum: Kalender wie bei Booking – ein Tag oder erster bis letzter Tag */
 function DatumWahl({ suche: s }: { suche: Suche }) {
   const heute = wienTag(new Date());
   const max = plusTage(heute, 366);
-  const mehrereTage = !!s.bisDatum && s.bisDatum > s.datum;
-  const feld =
-    "min-h-14 w-full rounded-2xl bg-flaeche px-3 text-lg font-semibold ring-1 ring-linie focus:outline-none focus:ring-2 focus:ring-see";
+  const tage = s.bisDatum && s.bisDatum > s.datum ? tageZwischen(s.datum, s.bisDatum) + 1 : 1;
+  // Weit in der Zukunft sind oft erst wenige Veranstaltungen eingetragen
+  const weitWeg = s.datum && tageZwischen(heute, s.datum) > 60;
   return (
     <div className="mt-3 rounded-2xl bg-flaeche-2 p-3 ring-1 ring-linie">
-      <label className="block">
-        <span className="mb-1 block text-[0.9rem] font-semibold text-gedaempft">{mehrereTage ? "Von" : "Am"}</span>
-        <input
-          type="date"
-          value={s.datum}
-          min={heute}
-          max={max}
-          onChange={(e) => e.target.value && s.setzeDatum(e.target.value, mehrereTage && s.bisDatum > e.target.value ? s.bisDatum : null)}
-          className={feld}
-          aria-label={mehrereTage ? "Erster Tag" : "Datum"}
-        />
-      </label>
-      {mehrereTage ? (
-        <label className="mt-2 block">
-          <span className="mb-1 block text-[0.9rem] font-semibold text-gedaempft">Bis</span>
-          <input
-            type="date"
-            value={s.bisDatum}
-            min={plusTage(s.datum, 1)}
-            max={max}
-            onChange={(e) => s.setzeDatum(s.datum, e.target.value || null)}
-            className={feld}
-            aria-label="Letzter Tag"
-          />
-        </label>
-      ) : null}
-      <button
-        type="button"
-        onClick={() => s.setzeDatum(s.datum, mehrereTage ? null : plusTage(s.datum, 2))}
-        className="mt-2 min-h-11 font-semibold text-see"
-      >
-        {mehrereTage ? "Nur ein Tag" : "+ Mehrere Tage (z. B. ein Urlaub)"}
-      </button>
-      <p className="mt-1 text-[0.85rem] text-gedaempft">Gezeigt wird alles, was an diesem {mehrereTage ? "Zeitraum" : "Tag"} stattfindet – auch mehrtägige Märkte und Ausstellungen.</p>
+      <p className="mb-3 rounded-xl bg-flaeche px-3 py-2 text-center text-[1.05rem] font-bold" aria-live="polite">
+        {datumText(s.datum, s.bisDatum)}
+        <span className="ml-1.5 font-normal text-gedaempft">{tage === 1 ? "· ein Tag" : `· ${tage} Tage`}</span>
+      </p>
+      <KalenderBereich von={s.datum} bis={s.bisDatum} min={heute} max={max} aendern={(von, bis) => s.setzeDatum(von, bis)} />
+      {weitWeg && (
+        <p className="mt-3 rounded-xl bg-abendsonne-zart p-3 text-[0.92rem] leading-snug text-abendsonne">
+          So weit im Voraus sind oft erst wenige Veranstaltungen eingetragen – die meisten Veranstalter melden ihre Termine erst ein paar Wochen
+          vorher. Am besten in ein paar Wochen nochmal reinschauen.
+        </p>
+      )}
     </div>
   );
 }
@@ -490,7 +468,7 @@ export function SuchFenster({
             </Chip>
           ))}
           <Chip an={s.zeit === "datum"} onClick={() => s.zeit !== "datum" && s.setzeDatum(wienTag(new Date()), null)}>
-            <CalendarSearch aria-hidden className="h-4 w-4" /> Bestimmtes Datum
+            <CalendarSearch aria-hidden className="h-4 w-4" /> Datum wählen
           </Chip>
         </div>
         {s.zeit === "datum" && <DatumWahl suche={s} />}
