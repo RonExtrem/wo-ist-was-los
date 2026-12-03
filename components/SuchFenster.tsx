@@ -4,11 +4,11 @@
 // Gleich auf „Suchen“ und auf der „Karte“ – eine Suche, ein Aussehen.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { CalendarDays, Check, ChevronDown, Globe, LayoutGrid, LoaderCircle, MapPin, MoveHorizontal, Pencil, RotateCcw, Shapes, Tag } from "lucide-react";
+import { CalendarDays, CalendarSearch, Check, ChevronDown, Globe, LayoutGrid, ListFilter, LoaderCircle, MapPin, MoveHorizontal, Pencil, RotateCcw, Shapes, Tag } from "lucide-react";
 import { useApp } from "@/lib/client/app-zustand";
 import { useStunde } from "@/lib/client/use-stunde";
 import { aufStunde, useZahlen } from "@/lib/client/use-zahlen";
-import { UMKREISE, ZEITEN, type Suche } from "@/lib/client/suche";
+import { UMKREISE, ZEITEN, suchZeitraum, type Suche } from "@/lib/client/suche";
 import { ANSICHTEN, AnsichtWahl } from "@/components/EventListe";
 import { StartpunktWahl } from "@/components/StartpunktWahl";
 import { ThemenWahl } from "@/components/ThemenWahl";
@@ -16,7 +16,22 @@ import { UntenBlatt } from "@/components/UntenBlatt";
 import { KATEGORIEN, MUSIK_GRUPPE, MUSIK_IDS, istMusik } from "@/lib/kategorien";
 import { LAENDER } from "@/lib/event-typ";
 import { REGIONEN, landVonRegion } from "@/lib/regionen";
-import { zeitfenster } from "@/lib/datum";
+import { wienTag } from "@/lib/datum";
+
+const tagFmt = new Intl.DateTimeFormat("de-AT", { weekday: "short", day: "numeric", month: "short", timeZone: "Europe/Vienna" });
+const tagOhneWochentag = new Intl.DateTimeFormat("de-AT", { day: "numeric", month: "short", timeZone: "Europe/Vienna" });
+/** „Sa., 26. Dez.“ bzw. „26. Dez. – 2. Jän.“ */
+export function datumText(von: string, bis: string): string {
+  const v = new Date(`${von}T12:00:00`);
+  if (!bis || bis <= von) return tagFmt.format(v);
+  return `${tagOhneWochentag.format(v)} – ${tagOhneWochentag.format(new Date(`${bis}T12:00:00`))}`;
+}
+/** Datum + Tage (YYYY-MM-DD) */
+function plusTage(tag: string, n: number): string {
+  const d = new Date(`${tag}T12:00:00`);
+  d.setDate(d.getDate() + n);
+  return wienTag(d);
+}
 
 /** Die Bereiche im Fenster „Deine Suche“ */
 export type AbschnittId = "wo" | "wann" | "weit" | "was" | "darstellung";
@@ -157,7 +172,7 @@ function Abschnitt({
 export function useSuchTexte(s: Suche) {
   const { startpunkt } = useApp();
   const ortText = startpunkt.art === "daheim" ? `Daheim · ${startpunkt.name.replace(" an der Drau", "")}` : startpunkt.name;
-  const zeitText = ZEITEN.find((z) => z.id === s.zeit)?.text ?? "";
+  const zeitText = s.zeit === "datum" ? datumText(s.datum, s.bisDatum) : (ZEITEN.find((z) => z.id === s.zeit)?.text ?? "");
   const regionName = (id: string) => REGIONEN[landVonRegion(id) ?? ""]?.liste.find((r) => r.id === id)?.name ?? id;
   const umkreisText = s.radius === "alle" ? "Alle Entfernungen" : s.radius === "5" ? "Nur im Ort" : `Bis ${s.radius} km`;
   // Gewählte Gebiete: Bundesländer + ganze Länder (ohne gewähltes Bundesland)
@@ -211,20 +226,130 @@ export function useSuchFensterZustand(s: Suche) {
 }
 export type SuchFensterZustand = ReturnType<typeof useSuchFensterZustand>;
 
+/** Umschalter für den Suchtext: überall suchen oder nur in der eingestellten Suche */
+export function ModusWahl({ nurAuswahl, setzeModus }: { nurAuswahl: boolean; setzeModus: (m: "ueberall" | "auswahl") => void }) {
+  return (
+    <div role="group" aria-label="Wo suchen?" className="flex w-full rounded-full bg-flaeche p-1 ring-1 ring-linie">
+      {(
+        [
+          { id: "ueberall", text: "Überall", Icon: Globe },
+          { id: "auswahl", text: "In meiner Auswahl", Icon: ListFilter },
+        ] as const
+      ).map(({ id, text, Icon }) => {
+        const an = (id === "auswahl") === nurAuswahl;
+        return (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={an}
+            onClick={() => setzeModus(id)}
+            className={`flex min-h-11 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2 text-[0.9rem] font-semibold transition-colors ${
+              an ? "bg-see text-white shadow" : "text-gedaempft hover:text-foreground"
+            }`}
+          >
+            <Icon aria-hidden className="h-5 w-5" /> {text}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Eigenes Datum: „Am“ (ein Tag) und optional „bis“ (mehrere Tage). Handy zeigt dafür seinen Kalender. */
+function DatumWahl({ suche: s }: { suche: Suche }) {
+  const heute = wienTag(new Date());
+  const max = plusTage(heute, 366);
+  const mehrereTage = !!s.bisDatum && s.bisDatum > s.datum;
+  const feld =
+    "min-h-14 w-full rounded-2xl bg-flaeche px-3 text-lg font-semibold ring-1 ring-linie focus:outline-none focus:ring-2 focus:ring-see";
+  return (
+    <div className="mt-3 rounded-2xl bg-flaeche-2 p-3 ring-1 ring-linie">
+      <label className="block">
+        <span className="mb-1 block text-[0.9rem] font-semibold text-gedaempft">{mehrereTage ? "Von" : "Am"}</span>
+        <input
+          type="date"
+          value={s.datum}
+          min={heute}
+          max={max}
+          onChange={(e) => e.target.value && s.setzeDatum(e.target.value, mehrereTage && s.bisDatum > e.target.value ? s.bisDatum : null)}
+          className={feld}
+          aria-label={mehrereTage ? "Erster Tag" : "Datum"}
+        />
+      </label>
+      {mehrereTage ? (
+        <label className="mt-2 block">
+          <span className="mb-1 block text-[0.9rem] font-semibold text-gedaempft">Bis</span>
+          <input
+            type="date"
+            value={s.bisDatum}
+            min={plusTage(s.datum, 1)}
+            max={max}
+            onChange={(e) => s.setzeDatum(s.datum, e.target.value || null)}
+            className={feld}
+            aria-label="Letzter Tag"
+          />
+        </label>
+      ) : null}
+      <button
+        type="button"
+        onClick={() => s.setzeDatum(s.datum, mehrereTage ? null : plusTage(s.datum, 2))}
+        className="mt-2 min-h-11 font-semibold text-see"
+      >
+        {mehrereTage ? "Nur ein Tag" : "+ Mehrere Tage (z. B. ein Urlaub)"}
+      </button>
+      <p className="mt-1 text-[0.85rem] text-gedaempft">Gezeigt wird alles, was an diesem {mehrereTage ? "Zeitraum" : "Tag"} stattfindet – auch mehrtägige Märkte und Ausstellungen.</p>
+    </div>
+  );
+}
+
 /** Die Karte „Deine Suche“ – antippen öffnet das Fenster */
 export function SuchKarte({
   suche,
   oeffnen,
   schwebend = false,
+  kompakt = false,
   dataTour,
 }: {
   suche: Suche;
   oeffnen: () => void;
   /** über der Landkarte: halb durchsichtig mit Schatten */
   schwebend?: boolean;
+  /** Eine schmale Zeile statt der Karte (Landkarte: verdeckt weniger) */
+  kompakt?: boolean;
   dataTour?: string;
 }) {
   const t = useSuchTexte(suche);
+  if (kompakt) {
+    const teile: { text: string; farbe: string }[] = [
+      { text: t.ortText.replace("Daheim · ", ""), farbe: FARBE.wo },
+      { text: t.weitText, farbe: FARBE.weit },
+      { text: t.zeitText, farbe: FARBE.wann },
+      { text: t.wasText, farbe: FARBE.was },
+    ];
+    return (
+      <button
+        type="button"
+        data-tour={dataTour}
+        onClick={oeffnen}
+        aria-haspopup="dialog"
+        aria-label={`Deine Suche: ${t.auswahl.join(", ")}. Antippen zum Ändern`}
+        className="flex w-full items-center gap-2 rounded-2xl bg-flaeche/85 py-1.5 pl-3 pr-1.5 text-left shadow-md ring-1 ring-linie backdrop-blur-md transition-transform active:scale-[0.99]"
+      >
+        <span className="line-clamp-2 min-w-0 flex-1 text-[0.92rem] font-semibold leading-snug">
+          {teile.map((x, i) => (
+            <span key={i} className="whitespace-nowrap">
+              <span aria-hidden className="mr-1 inline-block h-2 w-2 rounded-full align-middle" style={{ background: x.farbe }} />
+              {x.text}
+              {i < teile.length - 1 && <span className="mx-1 text-gedaempft">·</span>}{" "}
+            </span>
+          ))}
+        </span>
+        <span className="flex shrink-0 items-center gap-1 rounded-full bg-see px-3 py-2 text-[0.88rem] font-bold text-white">
+          <Pencil aria-hidden className="h-4 w-4" /> Ändern
+        </span>
+      </button>
+    );
+  }
   return (
     <button
       type="button"
@@ -282,9 +407,9 @@ export function SuchFenster({
   const stunde = useStunde();
   const basis = useMemo(() => {
     if (!stunde) return null;
-    const { von, bis } = zeitfenster(s.zeit);
+    const { von, bis } = suchZeitraum(s.zeit, s.datum, s.bisDatum);
     return { von: aufStunde(von), bis: aufStunde(bis) };
-  }, [stunde, s.zeit]);
+  }, [stunde, s.zeit, s.datum, s.bisDatum]);
 
   // Zahlen pro Land und Bundesland (ganzes Gebiet – ersetzt den Umkreis), nur wenn „Wie weit?“ offen ist.
   // Auf die Stunde gerundet, sonst springen die Knöpfe bei jedem Antippen.
@@ -360,11 +485,15 @@ export function SuchFenster({
       <Abschnitt id="wann" offen={abschnitt === "wann"} umklappen={() => f.umklappen("wann")} icon={CalendarDays} frage="Wann?" wert={t.zeitText}>
         <div className="flex flex-wrap gap-2">
           {ZEITEN.map((zt) => (
-            <Chip key={zt.id} an={s.zeit === zt.id} onClick={() => s.setze({ zeit: zt.id })}>
+            <Chip key={zt.id} an={s.zeit === zt.id} onClick={() => s.setze({ zeit: zt.id, datum: null, bisdatum: null })}>
               {zt.text}
             </Chip>
           ))}
+          <Chip an={s.zeit === "datum"} onClick={() => s.zeit !== "datum" && s.setzeDatum(wienTag(new Date()), null)}>
+            <CalendarSearch aria-hidden className="h-4 w-4" /> Bestimmtes Datum
+          </Chip>
         </div>
+        {s.zeit === "datum" && <DatumWahl suche={s} />}
       </Abschnitt>
 
       <Abschnitt id="weit" offen={abschnitt === "weit"} umklappen={() => f.umklappen("weit")} icon={MoveHorizontal} frage="Wie weit?" wert={t.weitText}>

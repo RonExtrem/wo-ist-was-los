@@ -7,12 +7,12 @@ import { CalendarDays, LoaderCircle, MapPin, Pencil, RotateCcw, Sparkles, Tag, X
 import { useApp } from "@/lib/client/app-zustand";
 import { useEvents } from "@/lib/client/use-events";
 import { useStunde } from "@/lib/client/use-stunde";
-import { useSuche } from "@/lib/client/suche";
+import { suchZeitraum, useSuche } from "@/lib/client/suche";
 import { EventListe } from "@/components/EventListe";
 import { SuchFeld } from "@/components/SuchFeld";
-import { SuchFenster, SuchKarte, useSuchFensterZustand, useSuchTexte } from "@/components/SuchFenster";
+import { ModusWahl, SuchFenster, SuchKarte, useSuchFensterZustand, useSuchTexte } from "@/components/SuchFenster";
 import { type EventKurz } from "@/lib/event-typ";
-import { laeuftGerade, tagUeberschrift, wienTag, zeitfenster } from "@/lib/datum";
+import { laeuftGerade, tagUeberschrift, wienTag } from "@/lib/datum";
 import { termineZusammenfassenInReihenfolge } from "@/lib/client/termine-gruppieren";
 
 /** Bei „Nach Entfernung“: Liste in Entfernungs-Abschnitte teilen statt nach Tagen */
@@ -28,10 +28,10 @@ const ABSTAENDE = [
 const MAX_LISTE = 500;
 
 export function SuchSeite() {
-  const { bereit, startpunkt, einstellungen } = useApp();
+  const { bereit, startpunkt, einstellungen, setzeStartpunkt } = useApp();
   // Gemeinsame Suche mit der Karte (Filter stehen in der Adresse)
   const s = useSuche();
-  const { zeit, radius, kat, land, region, gratis, q, neu, setze, etwasGefiltert, zuruecksetzen } = s;
+  const { zeit, datum, bisDatum, radius, kat, land, region, gratis, q, neu, setze, etwasGefiltert, zuruecksetzen, wirksam } = s;
   // Fenster „Deine Suche“
   const f = useSuchFensterZustand(s);
   const { auswahl } = useSuchTexte(s);
@@ -40,23 +40,24 @@ export function SuchSeite() {
   const stunde = useStunde(); // rechnet den Zeitraum neu, wenn die App über Nacht offen blieb
   const abfrage = useMemo(() => {
     if (!bereit || !stunde) return null;
-    const { von, bis } = zeitfenster(zeit);
+    const { von, bis } = suchZeitraum(zeit, datum, bisDatum);
+    // Bei Suchtext „Überall“ gelten Ort/Umkreis/Themen nicht (siehe useSuche → wirksam)
     return {
       lat: startpunkt.lat,
       lng: startpunkt.lng,
-      radius: radius === "alle" ? ("alle" as const) : Number(radius) || 50,
+      radius: wirksam.radius === "alle" ? ("alle" as const) : Number(wirksam.radius) || 50,
       von,
       bis,
-      kat,
-      land,
-      region,
-      gratis,
+      kat: wirksam.kat,
+      land: wirksam.land,
+      region: wirksam.region,
+      gratis: wirksam.gratis,
       q,
-      neu,
+      neu: wirksam.neu,
       max: MAX_LISTE,
       sort,
     };
-  }, [bereit, stunde, startpunkt.lat, startpunkt.lng, zeit, radius, kat, land, region, gratis, q, neu, sort]);
+  }, [bereit, stunde, startpunkt.lat, startpunkt.lng, zeit, datum, bisDatum, wirksam, q, sort]);
   const { events, fehler, laedt } = useEvents(abfrage);
 
   // Gleiche Veranstaltung an mehreren Tagen → eine Karte mit „+N weitere Termine“ (abschaltbar)
@@ -150,8 +151,15 @@ export function SuchSeite() {
         lat={startpunkt.lat}
         lng={startpunkt.lng}
         radius={radius === "alle" ? "alle" : Number(radius) || 50}
-        // Dieselben Filter wie die Liste, damit „N Treffer" zur Liste passt
+        // Dieselben Filter wie die Liste, damit „N Treffer" zur Liste passt (bei „Überall“ ohne)
         filter={{ kat, land, region, gratis, neu }}
+        nurAuswahl={s.nurAuswahl}
+        setzeModus={s.setzeModus}
+        uebernehmen={(angaben, ort) => {
+          // Vorschlag der KI als Suche übernehmen (Themen, Zeitraum, Umkreis) – bei genanntem Ort dort suchen
+          if (ort) setzeStartpunkt({ art: "anders", name: ort.name, lat: ort.lat, lng: ort.lng });
+          setze(angaben);
+        }}
         kopfRef={kopf}
         zusatz={
           <AnimatePresence initial={false}>
@@ -197,6 +205,17 @@ export function SuchSeite() {
           <Sparkles className="h-5 w-5" /> Nur neue der letzten {neu === 1 ? "24 Stunden" : `${neu} Tage`}
           <X className="h-5 w-5" aria-label="Filter entfernen" />
         </button>
+      )}
+
+      {/* Suchtext aktiv: überall oder nur in der eingestellten Suche? */}
+      {q && (
+        <div className="mt-3 rounded-2xl bg-flaeche-2 p-2 ring-1 ring-linie">
+          <p className="px-2 pb-1.5 pt-0.5 text-[0.9rem] text-gedaempft">
+            Suche nach <strong className="text-foreground">„{q}“</strong>
+            {s.ueberall ? " – in allen Orten und Themen" : " – nur in deiner Auswahl unten"}
+          </p>
+          <ModusWahl nurAuswahl={s.nurAuswahl} setzeModus={s.setzeModus} />
+        </div>
       )}
 
       <div ref={filterBereich} className="mt-4">

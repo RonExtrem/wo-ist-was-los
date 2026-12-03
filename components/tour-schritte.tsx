@@ -85,7 +85,12 @@ export const TOUR: TourSchritt[] = [
     seite: "/suchen",
     ziel: 'input[aria-label="Suchbegriff"]',
     titel: "Nach etwas suchen",
-    text: "Ein Wort eintippen, z. B. „Kirchtag“, „Krampus“ oder einen Ort.",
+    text: (
+      <>
+        Ein Wort eintippen, z. B. „Kirchtag“ oder „Krampus“ – gesucht wird <strong>überall</strong>. Oder aufs <strong>Mikrofon</strong> tippen
+        und die KI fragen: „Was ist am Samstag in Villach los?“
+      </>
+    ),
   },
   {
     seite: "/suchen",

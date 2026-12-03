@@ -13,7 +13,9 @@ export async function kiJson<T>(prompt: string, schema: object, gesamtMs = 45_00
   if (!key) throw new Error("GEMINI_API_KEY fehlt");
   const ende = Date.now() + gesamtMs;
   let letzterFehler = "";
-  for (const modell of MODELLE) {
+  // Zwei Runden: Gratis-Modelle sind oft kurz „überlastet“ (HTTP 503) – nach einer kleinen Pause klappt es meist
+  for (const [i, modell] of [...MODELLE, ...MODELLE].entries()) {
+    if (i === MODELLE.length) await new Promise((r) => setTimeout(r, 1500));
     const rest = ende - Date.now();
     if (rest < 3000) break;
     try {

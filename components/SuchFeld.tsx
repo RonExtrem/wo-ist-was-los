@@ -5,10 +5,55 @@
 // Beim Scrollen der Liste geht die Tastatur weg, die Treffer bleiben. Zurück-Taste schließt die Suche.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import Link from "next/link";
-import { ArrowLeft, CalendarDays, List, LoaderCircle, MapPin, Search, X } from "lucide-react";
+import { ArrowLeft, CalendarDays, List, LoaderCircle, MapPin, Mic, Search, Sparkles, X } from "lucide-react";
 import type { EventKurz } from "@/lib/event-typ";
 import { tagText, zeitText } from "@/lib/datum";
+import { useApp } from "@/lib/client/app-zustand";
 import { KategorieBild } from "@/components/KategorieBild";
+import { ModusWahl } from "@/components/SuchFenster";
+
+// ── Spracheingabe: Chrome am Handy kann Sprache in Text umwandeln (eingebaut, gratis) ──
+interface Spracherkennung {
+  lang: string;
+  interimResults: boolean;
+  maxAlternatives: number;
+  onresult: ((ev: { results: ArrayLike<{ 0: { transcript: string }; isFinal: boolean }> }) => void) | null;
+  onerror: ((ev: { error: string }) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+}
+function spracherkennung(): (new () => Spracherkennung) | null {
+  if (typeof window === "undefined") return null;
+  const w = window as unknown as { SpeechRecognition?: new () => Spracherkennung; webkitSpeechRecognition?: new () => Spracherkennung };
+  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
+}
+/** Klingt nach einer Frage an die KI (statt nach einem Suchwort)? */
+const istFrage = (t: string) => /\?\s*$/.test(t) || t.trim().split(/\s+/).length >= 3;
+
+/** Antwort des KI-Assistenten */
+interface KiAntwort {
+  frage: string;
+  antwort?: string;
+  events?: EventKurz[];
+  anzahl?: number;
+  uebernahme?: Record<string, string | null>;
+  ort?: { name: string; lat: number; lng: number } | null;
+  fehler?: string;
+}
+
+/** Kleines Chrome-Symbol (Michi: „kannst gern das Chrome-Symbol verwenden“) */
+function ChromeSymbol({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 48 48" aria-hidden className={className}>
+      <path fill="#DB4437" d="M24 4a20 20 0 0 1 17.32 10H24a10 10 0 0 0-9.33 6.4L8.1 9.9A20 20 0 0 1 24 4Z" />
+      <path fill="#0F9D58" d="M8.1 9.9l6.57 10.5A10 10 0 0 0 24 34l-6.5 9.03A20 20 0 0 1 8.1 9.9Z" />
+      <path fill="#F4B400" d="M41.32 14A20 20 0 0 1 17.5 43.03L24 34a10 10 0 0 0 8.66-15L41.32 14Z" />
+      <circle cx="24" cy="24" r="8" fill="#fff" />
+      <circle cx="24" cy="24" r="6.2" fill="#4285F4" />
+    </svg>
+  );
+}
 
 const MAX_LADEN = 500;
 const MAX_ZEIGEN = 150;
@@ -46,6 +91,9 @@ export function SuchFeld({
   filter,
   zusatz,
   kopfRef,
+  nurAuswahl = false,
+  setzeModus,
+  uebernehmen,
 }: {
   /** Aktuell angewendeter Suchbegriff */
   wert: string;
@@ -60,7 +108,13 @@ export function SuchFeld({
   zusatz?: ReactNode;
   /** Der mitlaufende Kopf (zum Messen seiner Höhe) */
   kopfRef?: Ref<HTMLDivElement>;
+  /** Suchtext nur in der eingestellten Suche (sonst überall – Standard) */
+  nurAuswahl?: boolean;
+  setzeModus?: (m: "ueberall" | "auswahl") => void;
+  /** Vorschlag der KI als Suche übernehmen (Adress-Angaben; ggf. anderer Ort) */
+  uebernehmen?: (angaben: Record<string, string | null>, ort: { name: string; lat: number; lng: number } | null) => void;
 }) {
+  const { api, startpunkt } = useApp();
   const [text, setText] = useState(wert);
   const [offen, setOffen] = useState(false);
   const [vorschlaege, setVorschlaege] = useState<{ fuer: string; events: EventKurz[]; fehler?: boolean } | null>(null);
@@ -69,7 +123,9 @@ export function SuchFeld({
   const nachDemSchliessen = useRef<(() => void) | null>(null);
   const sauber = text.trim();
   const genug = sauber.length >= 2;
-  const filterText = filter
+  // „Überall“: Vorschläge ohne Umkreis und Filter (wie die Liste danach)
+  const radiusWirksam = nurAuswahl ? radius : "alle";
+  const filterText = filter && nurAuswahl
     ? new URLSearchParams({
         ...(filter.kat.length ? { kat: filter.kat.join(",") } : {}),
         ...(filter.land.length ? { land: filter.land.join(",") } : {}),
@@ -89,7 +145,7 @@ export function SuchFeld({
       const p = new URLSearchParams({
         lat: String(lat),
         lng: String(lng),
-        radius: String(radius),
+        radius: String(radiusWirksam),
         von: jetzt.toISOString(),
         bis: new Date(jetzt.getTime() + 365 * 86_400_000).toISOString(),
         q: sauber,
@@ -108,7 +164,94 @@ export function SuchFeld({
       clearTimeout(t);
       abbruch.abort();
     };
-  }, [sauber, genug, lat, lng, radius, filterText]);
+  }, [sauber, genug, lat, lng, radiusWirksam, filterText]);
+
+  // ── KI-Assistent ──
+  const [ki, setKi] = useState<KiAntwort | null>(null);
+  const [kiLaedt, setKiLaedt] = useState(false);
+  const kiAbbruch = useRef<AbortController | null>(null);
+  const frageKi = useCallback(
+    (frage: string) => {
+      const f = frage.trim();
+      if (f.length < 3) return;
+      kiAbbruch.current?.abort();
+      const ab = new AbortController();
+      kiAbbruch.current = ab;
+      setKiLaedt(true);
+      setKi({ frage: f });
+      api("/api/assistent", {
+        method: "POST",
+        body: JSON.stringify({ frage: f, lat, lng, ort: startpunkt.name }),
+        signal: ab.signal,
+      })
+        .then(async (r) => {
+          const d = (await r.json().catch(() => ({}))) as Omit<KiAntwort, "frage">;
+          setKi({ frage: f, ...(r.ok ? d : { fehler: d.fehler ?? "Die KI hat gerade nicht geantwortet." }) });
+        })
+        .catch(() => !ab.signal.aborted && setKi({ frage: f, fehler: "Keine Verbindung – bitte gleich nochmal probieren." }))
+        .finally(() => !ab.signal.aborted && setKiLaedt(false));
+    },
+    [api, lat, lng, startpunkt.name]
+  );
+  // Neuer Text → alte KI-Antwort passt nicht mehr (nicht mehr zeigen)
+  const kiJetzt = ki && (ki.frage === sauber || kiLaedt) ? ki : null;
+
+  // ── Spracheingabe ──
+  const [kannSprechen, setKannSprechen] = useState(false);
+  const [hoert, setHoert] = useState(false);
+  const [sprachHinweis, setSprachHinweis] = useState<string | null>(null);
+  const erkennung = useRef<Spracherkennung | null>(null);
+  useEffect(() => {
+    // Erst nach dem Laden prüfen (Server kennt kein Mikrofon) – sonst passt das erste Bild nicht
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setKannSprechen(!!spracherkennung());
+  }, []);
+  const zuhoeren = () => {
+    const SR = spracherkennung();
+    if (!SR) return;
+    if (hoert) {
+      erkennung.current?.stop();
+      return;
+    }
+    oeffnen();
+    eingabe.current?.blur(); // Tastatur weg, solange gesprochen wird
+    const r = new SR();
+    r.lang = "de-AT";
+    r.interimResults = true;
+    r.maxAlternatives = 1;
+    let gesagt = "";
+    r.onresult = (ev) => {
+      gesagt = Array.from(ev.results)
+        .map((x) => x[0].transcript)
+        .join("")
+        .trim();
+      setText(gesagt);
+    };
+    r.onerror = (ev) => {
+      setSprachHinweis(
+        ev.error === "not-allowed" || ev.error === "service-not-allowed"
+          ? "Das Mikrofon ist nicht erlaubt. Bitte beim Schloss-Symbol oben im Browser das Mikrofon erlauben."
+          : ev.error === "no-speech"
+            ? "Ich habe nichts gehört – bitte nochmal antippen und sprechen."
+            : "Die Spracheingabe hat gerade nicht geklappt."
+      );
+    };
+    r.onend = () => {
+      setHoert(false);
+      erkennung.current = null;
+      // Ganze Frage gesprochen → gleich die KI fragen
+      if (gesagt && istFrage(gesagt)) frageKi(gesagt);
+    };
+    setSprachHinweis(null);
+    setHoert(true);
+    erkennung.current = r;
+    try {
+      r.start();
+    } catch {
+      setHoert(false);
+    }
+  };
+  useEffect(() => () => erkennung.current?.stop(), []);
 
   // Sortieren: Titel beginnt mit dem Begriff → ein Wort im Titel beginnt so → Titel enthält ihn → nur Ort/Beschreibung
   const liste = useMemo(() => {
@@ -159,7 +302,8 @@ export function SuchFeld({
   const anwenden = (t: string) => schliessen(() => suchen(t.trim()));
   const aktuell = vorschlaege?.fuer === sauber;
   const anzahl = aktuell ? liste.length : null;
-  const umkreisText = radius === "alle" ? "im ganzen Gebiet" : `bis ${radius} km`;
+  const umkreisText = !nurAuswahl ? "überall, alle Themen" : radius === "alle" ? "in deiner Auswahl" : `bis ${radius} km, in deiner Auswahl`;
+  const googleLink = `https://www.google.com/search?q=${encodeURIComponent(sauber)}`;
 
   return (
     <div
@@ -206,6 +350,18 @@ export function SuchFeld({
               className="h-14 min-w-0 flex-1 bg-transparent text-lg outline-none placeholder:text-gedaempft"
             />
             {laedt && genug && <LoaderCircle className="h-5 w-5 shrink-0 animate-spin text-gedaempft" />}
+            {kannSprechen && (
+              <button
+                type="button"
+                onClick={zuhoeren}
+                aria-label={hoert ? "Zuhören beenden" : "Mit der Stimme suchen oder die KI fragen"}
+                aria-pressed={hoert}
+                className={`relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${hoert ? "bg-abendsonne text-white" : "bg-see-zart text-see"}`}
+              >
+                {hoert && <span aria-hidden className="absolute inset-0 animate-ping rounded-full bg-abendsonne/40" />}
+                <Mic className="relative h-5 w-5" />
+              </button>
+            )}
             {text && (
               <button
                 type="button"
@@ -238,7 +394,23 @@ export function SuchFeld({
         >
           {!genug ? (
             <div className="px-4 py-5">
-              <p className="text-lg text-gedaempft">Tipp ein paar Buchstaben – schon beim Tippen erscheinen passende Veranstaltungen.</p>
+              {hoert ? (
+                <p className="flex items-center gap-3 rounded-2xl bg-abendsonne-zart p-4 text-lg font-semibold text-abendsonne" aria-live="polite">
+                  <Mic className="h-6 w-6 shrink-0 animate-pulse" /> Ich höre zu … sag ein Wort oder stell eine Frage.
+                </p>
+              ) : (
+                <p className="text-lg text-gedaempft">Tipp ein paar Buchstaben – schon beim Tippen erscheinen passende Veranstaltungen.</p>
+              )}
+              {sprachHinweis && <p className="mt-3 rounded-2xl bg-abendsonne-zart p-3 text-abendsonne">{sprachHinweis}</p>}
+              {kannSprechen && !hoert && (
+                <p className="mt-4 flex items-start gap-2 rounded-2xl bg-see-zart p-3 text-[0.95rem] text-see">
+                  <Mic aria-hidden className="mt-0.5 h-5 w-5 shrink-0" />
+                  <span>
+                    Oder tipp aufs <strong>Mikrofon</strong> und frag die KI, z. B. „Wo gibt&apos;s am Wochenende Schlager?“ oder „Was ist am 26. Dezember in
+                    Salzburg los?“
+                  </span>
+                </p>
+              )}
               <p className="mt-5 text-[0.9rem] font-semibold text-gedaempft">Zum Beispiel:</p>
               <div className="mt-2 flex flex-wrap gap-2">
                 {BEISPIELE.map((b) => (
@@ -282,12 +454,51 @@ export function SuchFeld({
                 )}
               </div>
 
+              <div className="flex flex-col gap-3 px-4 pt-3">
+                {setzeModus && <ModusWahl nurAuswahl={nurAuswahl} setzeModus={setzeModus} />}
+                {sprachHinweis && <p className="rounded-2xl bg-abendsonne-zart p-3 text-abendsonne">{sprachHinweis}</p>}
+                {kiJetzt ? (
+                  <KiKarte
+                    ki={kiJetzt}
+                    laedt={kiLaedt}
+                    googleLink={googleLink}
+                    nochmal={() => frageKi(sauber)}
+                    alsListe={
+                      uebernehmen && kiJetzt.uebernahme
+                        ? () => {
+                            const u = kiJetzt.uebernahme!;
+                            const o = kiJetzt.ort ?? null;
+                            schliessen(() => uebernehmen(u, o));
+                          }
+                        : undefined
+                    }
+                  />
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => frageKi(sauber)}
+                    className={`flex min-h-14 w-full items-center gap-3 rounded-2xl px-4 text-left font-semibold ring-1 transition-colors ${
+                      istFrage(sauber) ? "bg-see text-white ring-see shadow" : "bg-flaeche text-see ring-linie hover:bg-see-zart"
+                    }`}
+                  >
+                    <Sparkles aria-hidden className="h-6 w-6 shrink-0" />
+                    <span className="min-w-0 flex-1 leading-snug">
+                      KI fragen: <span className="font-normal">„{sauber}“</span>
+                    </span>
+                  </button>
+                )}
+              </div>
+
               {anzahl === 0 && vorschlaege?.fehler && (
                 <p className="px-4 py-5 text-lg text-abendsonne">Die Suche hat gerade nicht geklappt. Bitte gleich nochmal probieren.</p>
               )}
               {anzahl === 0 && !vorschlaege?.fehler && (
                 <p className="px-4 py-5 text-lg text-gedaempft">
-                  Nichts mit „{sauber}“ gefunden. Probier ein anderes Wort oder stell unter „Wie weit?“ einen größeren Umkreis ein.
+                  {istFrage(sauber)
+                    ? "Kein Titel passt wörtlich – für ganze Fragen am besten die KI oben fragen."
+                    : nurAuswahl
+                      ? `Nichts mit „${sauber}“ in deiner Auswahl. Tipp oben auf „Überall“ oder probier ein anderes Wort.`
+                      : `Nichts mit „${sauber}“ gefunden. Probier ein anderes Wort – oder such im Internet.`}
                 </p>
               )}
               {aktuell && (
@@ -320,10 +531,105 @@ export function SuchFeld({
                   … und {liste.length - MAX_ZEIGEN} weitere – alle als Liste zeigen
                 </button>
               )}
+              {/* Nicht dabei? → im Internet weitersuchen (Michi: „live auf Google“) */}
+              {aktuell && (
+                <div className="px-4 pt-4">
+                  <GoogleKnopf link={googleLink} text={sauber} />
+                </div>
+              )}
             </>
           )}
         </div>
       )}
     </div>
+  );
+}
+
+/** „Bei Google suchen“ – öffnet die Google-Suche in Chrome (für alles, was die App nicht kennt) */
+function GoogleKnopf({ link, text }: { link: string; text: string }) {
+  return (
+    <a
+      href={link}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="flex min-h-14 w-full items-center gap-3 rounded-2xl bg-flaeche px-4 font-semibold ring-1 ring-linie hover:bg-see-zart"
+    >
+      <ChromeSymbol className="h-7 w-7 shrink-0" />
+      <span className="min-w-0 flex-1 leading-snug">
+        Bei Google suchen
+        <span className="block truncate text-[0.88rem] font-normal text-gedaempft">„{text}“ im Internet</span>
+      </span>
+    </a>
+  );
+}
+
+/** Antwort des KI-Assistenten mit den genannten Veranstaltungen */
+function KiKarte({
+  ki,
+  laedt,
+  googleLink,
+  nochmal,
+  alsListe,
+}: {
+  ki: KiAntwort;
+  laedt: boolean;
+  googleLink: string;
+  nochmal: () => void;
+  alsListe?: () => void;
+}) {
+  return (
+    <section aria-live="polite" className="overflow-hidden rounded-3xl bg-see-zart ring-1 ring-see/30">
+      <p className="flex items-center gap-2 px-4 pt-3 text-[0.9rem] font-bold text-see">
+        <Sparkles aria-hidden className="h-5 w-5" /> KI-Assistent
+      </p>
+      {laedt ? (
+        <p className="flex items-center gap-3 px-4 pb-4 pt-2 text-lg">
+          <LoaderCircle className="h-6 w-6 shrink-0 animate-spin text-see" /> Ich schaue nach …
+        </p>
+      ) : ki.fehler ? (
+        <div className="px-4 pb-4 pt-2">
+          <p className="text-lg text-abendsonne">{ki.fehler}</p>
+          <button type="button" onClick={nochmal} className="mt-2 min-h-11 font-semibold text-see">
+            Nochmal fragen
+          </button>
+        </div>
+      ) : (
+        <>
+          <p className="px-4 pb-3 pt-1.5 text-[1.08rem] leading-relaxed">{ki.antwort}</p>
+          {!!ki.events?.length && (
+            <ul className="bg-background/70">
+              {ki.events.map((e) => (
+                <li key={e.id}>
+                  <Link href={`/event/${e.id}`} className="flex items-center gap-3 border-t border-linie/60 px-4 py-2.5 hover:bg-flaeche-2">
+                    <span className="h-11 w-11 shrink-0 overflow-hidden rounded-xl">
+                      <KategorieBild kategorie={e.kategorien[0] ?? "sonstiges"} className="h-full w-full" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="line-clamp-2 font-semibold leading-snug">{e.titel}</span>
+                      <span className="block truncate text-[0.88rem] text-gedaempft">
+                        {tagText(e.beginn)} · {e.ortName}
+                        {e.entfernungKm != null ? ` · ${Math.round(e.entfernungKm)} km` : ""}
+                      </span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="flex flex-col gap-2 p-3">
+            {alsListe && !!ki.anzahl && (
+              <button
+                type="button"
+                onClick={alsListe}
+                className="flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-see px-4 font-semibold text-white shadow"
+              >
+                <List className="h-5 w-5" /> {ki.anzahl > 1 ? `Alle ${ki.anzahl >= 40 ? "passenden" : ki.anzahl} als Liste zeigen` : "Als Liste zeigen"}
+              </button>
+            )}
+            {!ki.anzahl && <GoogleKnopf link={googleLink} text={ki.frage} />}
+          </div>
+        </>
+      )}
+    </section>
   );
 }

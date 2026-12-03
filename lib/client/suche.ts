@@ -8,6 +8,7 @@ import { useSearchParams } from "next/navigation";
 import { useApp } from "@/lib/client/app-zustand";
 import { adresseErsetzen } from "@/lib/client/zurueck-taste";
 import { landVonRegion } from "@/lib/regionen";
+import { zeitfenster } from "@/lib/datum";
 
 export const ZEITEN = [
   { id: "heute-morgen", text: "Heute & morgen" },
@@ -18,12 +19,25 @@ export const ZEITEN = [
   { id: "jahr", text: "1 Jahr" },
 ] as const;
 export type ZeitId = (typeof ZEITEN)[number]["id"];
+/** Zeitraum: einer der Schnellknöpfe oder ein selbst gewähltes Datum (Michi: „am Samstag, 26. Dezember bin ich in Salzburg“) */
+export type ZeitWahl = ZeitId | "datum";
+const TAG_MUSTER = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Von/Bis für die Abfrage. Bei eigenem Datum: ganzer Tag (bzw. erster bis letzter Tag), aber nicht vor jetzt. */
+export function suchZeitraum(zeit: ZeitWahl, datum: string, bisDatum: string, jetzt = new Date()): { von: Date; bis: Date } {
+  if (zeit !== "datum" || !TAG_MUSTER.test(datum)) return zeitfenster(zeit === "datum" ? "monat" : zeit, jetzt);
+  const anfang = new Date(`${datum}T00:00:00`);
+  const letzter = TAG_MUSTER.test(bisDatum) && bisDatum > datum ? bisDatum : datum;
+  const ende = new Date(`${letzter}T00:00:00`);
+  ende.setDate(ende.getDate() + 1);
+  return { von: anfang > jetzt ? anfang : jetzt, bis: ende };
+}
 // „5“ = „Nur im Ort“: was in Klagenfurt, Villach … selbst los ist (Ort oben unter „Wo?“ wählen)
 export const UMKREISE = ["5", "10", "25", "50", "75", "100", "150", "alle"] as const;
 /** Diese Angaben in der Adresse setzt „Zurücksetzen“ zurück */
-export const FILTER_PARAMETER = ["kat", "land", "region", "gratis", "radius", "zeit"];
+export const FILTER_PARAMETER = ["kat", "land", "region", "gratis", "radius", "zeit", "datum", "bisdatum"];
 /** Das wandert zwischen Suchen und Karte mit (dazu Suchtext und „Nur neue“) */
-const GETEILT = [...FILTER_PARAMETER, "q", "neu"];
+const GETEILT = [...FILTER_PARAMETER, "q", "neu", "in"];
 const SPEICHER = "wiwl-suche";
 
 function gemerkt(): string {
@@ -48,7 +62,12 @@ export function useSuche() {
   const { einstellungen } = useApp();
   const params = useSearchParams();
 
-  const zeit = (ZEITEN.find((z) => z.id === params.get("zeit"))?.id ?? "monat") as ZeitId;
+  const datum = params.get("datum") ?? "";
+  const bisDatum = params.get("bisdatum") ?? "";
+  const zeit: ZeitWahl =
+    params.get("zeit") === "datum" && TAG_MUSTER.test(datum)
+      ? "datum"
+      : ((ZEITEN.find((z) => z.id === params.get("zeit"))?.id ?? "monat") as ZeitId);
   const radius = (params.get("radius") ?? String(einstellungen.umkreisKm)) as string;
   const katText = params.get("kat") ?? "";
   const landText = params.get("land") ?? "";
@@ -60,6 +79,18 @@ export function useSuche() {
   const q = params.get("q") ?? "";
   const neu = Number(params.get("neu")) || 0;
   const etwasGefiltert = FILTER_PARAMETER.some((p) => params.has(p));
+  // Suchtext „Überall“ (Standard): Ort, Umkreis, Themen und „Nur gratis“ gelten dann nicht – nur der Zeitraum.
+  // „In meiner Auswahl“: der Suchtext grenzt die eingestellte Suche weiter ein.
+  const nurAuswahl = params.get("in") === "auswahl";
+  const ueberall = !!q && !nurAuswahl;
+  /** Diese Filter gehen wirklich an den Server (bei „Überall“ ohne Ort/Themen) */
+  const wirksam = useMemo(
+    () =>
+      ueberall
+        ? { radius: "alle", kat: [] as string[], land: [] as string[], region: [] as string[], gratis: false, neu: 0 }
+        : { radius, kat, land, region, gratis, neu },
+    [ueberall, radius, kat, land, region, gratis, neu]
+  );
 
   /** Angaben in der Adresse ändern (null/"" = entfernen) – ohne neuen Verlaufs-Eintrag */
   const setze = (aenderung: Record<string, string | null>) => {
@@ -72,6 +103,10 @@ export function useSuche() {
     adresseErsetzen(`${window.location.pathname}${p.size ? `?${p}` : ""}`);
   };
   const zuruecksetzen = () => setze(Object.fromEntries(FILTER_PARAMETER.map((p) => [p, null])));
+  const setzeModus = (m: "ueberall" | "auswahl") => setze({ in: m === "auswahl" ? "auswahl" : null });
+  /** Eigenes Datum wählen (bis = optional, für mehrere Tage) */
+  const setzeDatum = (von: string, bis: string | null) =>
+    setze({ zeit: "datum", datum: von, bisdatum: bis && bis > von ? bis : null });
 
   // ── Land & Bundesland (ersetzen den Umkreis, wie bei Willhaben) ──
   // Ein Bundesland braucht sein Land in „land“ – sonst kämen die anderen Länder ungefiltert mit (siehe events-server)
@@ -127,7 +162,28 @@ export function useSuche() {
     merke(geteilt);
   }, [geteilt]);
 
-  return { zeit, radius, kat, land, region, gratis, q, neu, etwasGefiltert, setze, zuruecksetzen, ganzesLandUmschalten, regionUmschalten };
+  return {
+    zeit,
+    datum,
+    bisDatum,
+    radius,
+    kat,
+    land,
+    region,
+    gratis,
+    q,
+    neu,
+    ueberall,
+    nurAuswahl,
+    wirksam,
+    etwasGefiltert,
+    setze,
+    zuruecksetzen,
+    setzeModus,
+    setzeDatum,
+    ganzesLandUmschalten,
+    regionUmschalten,
+  };
 }
 
 export type Suche = ReturnType<typeof useSuche>;

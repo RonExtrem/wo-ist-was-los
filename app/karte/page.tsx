@@ -2,15 +2,14 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { LoaderCircle, X, Satellite, Map as KartenSymbol, Pointer, ZoomIn, List, Search, Tag, Sparkles } from "lucide-react";
+import { LoaderCircle, X, Satellite, Map as KartenSymbol, Pointer, ZoomIn, List, Search, Tag, Sparkles, Globe, ListFilter } from "lucide-react";
 import { useApp } from "@/lib/client/app-zustand";
 import { useEvents } from "@/lib/client/use-events";
 import { useStunde } from "@/lib/client/use-stunde";
-import { useSuche } from "@/lib/client/suche";
+import { suchZeitraum, useSuche } from "@/lib/client/suche";
 import { KartenAnsicht } from "@/components/KartenAnsicht";
 import { EventKarte } from "@/components/EventKarte";
 import { SuchFenster, SuchKarte, useSuchFensterZustand, type AbschnittId } from "@/components/SuchFenster";
-import { zeitfenster } from "@/lib/datum";
 import type { EventKurz } from "@/lib/event-typ";
 import { imSuchgebiet } from "@/lib/suchgebiet";
 import { termineZusammenfassenInReihenfolge } from "@/lib/client/termine-gruppieren";
@@ -35,7 +34,9 @@ function KartenInhalt() {
   const s = useSuche();
   const f = useSuchFensterZustand(s);
   // Ein ganzes Land/Bundesland gewählt → kein Kreis, das Gebiet zählt
-  const umkreisKm: number | null = s.radius === "alle" ? null : Number(s.radius) || 50;
+  // (bei Suchtext „Überall“ gilt kein Umkreis – siehe useSuche → wirksam)
+  const w = s.wirksam;
+  const umkreisKm: number | null = w.radius === "alle" ? null : Number(w.radius) || 50;
   const [auswahl, setAuswahl] = useState<string[]>([]);
   // „alle“ = über den Knopf „N Veranstaltungen“ geöffnet (nächste zuerst), sonst ein Kreis/Punkt (nach Datum)
   const [alleListe, setAlleListe] = useState(false);
@@ -84,22 +85,22 @@ function KartenInhalt() {
   const stunde = useStunde(); // Zeitraum neu rechnen, wenn die App über Nacht offen blieb
   const abfrage = useMemo(() => {
     if (!bereit || !stunde) return null;
-    const { von, bis } = zeitfenster(s.zeit);
+    const { von, bis } = suchZeitraum(s.zeit, s.datum, s.bisDatum);
     return {
       lat: startpunkt.lat,
       lng: startpunkt.lng,
       radius: umkreisKm ?? ("alle" as const),
       von,
       bis,
-      kat: s.kat,
-      land: s.land,
-      region: s.region,
-      gratis: s.gratis,
+      kat: w.kat,
+      land: w.land,
+      region: w.region,
+      gratis: w.gratis,
       q: s.q,
-      neu: s.neu,
+      neu: w.neu,
       max: MAX_KARTE,
     };
-  }, [bereit, stunde, startpunkt.lat, startpunkt.lng, umkreisKm, s.zeit, s.kat, s.land, s.region, s.gratis, s.q, s.neu]);
+  }, [bereit, stunde, startpunkt.lat, startpunkt.lng, umkreisKm, s.zeit, s.datum, s.bisDatum, w, s.q]);
   const { events, laedt, fehler } = useEvents(abfrage);
 
   // Die Filter wirken schon auf dem Server – dazu die gezeigte Veranstaltung, auch wenn sie nicht in die Suche passt
@@ -237,6 +238,36 @@ function KartenInhalt() {
         ? "Nichts gefunden – trotzdem schließen"
         : `${anzahl >= MAX_KARTE ? `Über ${MAX_KARTE}` : anzahl} ${anzahl === 1 ? "Veranstaltung" : "Veranstaltungen"} auf der Karte zeigen`;
 
+  // Anzahl auf der Karte – antippen zeigt alle als Liste (Michis Wunsch: statt einzeln die Kreise anzutippen)
+  const zahlKnopf = () =>
+    !fehler && !laedt && events && anzahl > 0 ? (
+      <button
+        type="button"
+        onClick={() => waehle((events ?? []).map((e) => e.id), undefined, true)}
+        className="pointer-events-auto inline-flex min-h-11 items-center gap-2 rounded-full bg-flaeche/90 px-4 text-[0.95rem] font-semibold shadow-md ring-1 ring-linie backdrop-blur hover:bg-see-zart"
+      >
+        <List className="h-5 w-5 shrink-0 text-see" />
+        {`${anzahl >= MAX_KARTE ? `Über ${MAX_KARTE}` : anzahl} ${anzahl === 1 ? "Veranstaltung" : "Veranstaltungen"}`}
+        <span className="rounded-full bg-see px-2.5 py-0.5 text-[0.85rem] text-white">Liste</span>
+      </button>
+    ) : (
+      <p className="inline-flex min-h-11 items-center gap-2 rounded-full bg-flaeche/90 px-3 py-1.5 text-[0.9rem] font-semibold shadow-md ring-1 ring-linie backdrop-blur">
+        {fehler && !laedt ? (
+          <button type="button" onClick={() => window.location.reload()} className="pointer-events-auto text-abendsonne">
+            Laden hat nicht geklappt – antippen zum Neu-Laden
+          </button>
+        ) : laedt || !events ? (
+          <>
+            <LoaderCircle className="h-4 w-4 animate-spin" /> Wird geladen …
+          </>
+        ) : (
+          <button type="button" onClick={() => sucheOeffnen("weit")} className="pointer-events-auto">
+            Keine Veranstaltungen – größerer Umkreis oder Zeitraum?
+          </button>
+        )}
+      </p>
+    );
+
   return (
     <>
       <main
@@ -277,28 +308,37 @@ function KartenInhalt() {
             </div>
           ) : (
             <>
+              {/* Kompakt (eine Zeile, leicht durchsichtig) – verdeckt möglichst wenig von der Karte */}
               <div className="pointer-events-auto px-4">
-                <SuchKarte suche={s} oeffnen={() => sucheOeffnen(null)} schwebend />
+                <SuchKarte suche={s} oeffnen={() => sucheOeffnen(null)} schwebend kompakt />
               </div>
-              {/* Was die Karte „Deine Suche“ nicht zeigt: Suchtext, Nur gratis, Nur neue – zum schnellen Wegnehmen */}
-              {(s.q || s.gratis || s.neu > 0) && (
-                <div className="pointer-events-auto mt-2 flex flex-wrap gap-2 px-4">
+              {/* Anzahl + was die Zeile nicht zeigt (Suchtext, Nur gratis, Nur neue) – alles in einer Reihe */}
+              <div className="mt-2 flex flex-wrap items-start gap-2 px-4">
+                {zahlKnopf()}
                   {s.q && (
-                    <button
-                      type="button"
-                      onClick={() => s.setze({ q: null })}
-                      className="flex min-h-11 max-w-full items-center gap-1.5 rounded-full bg-flaeche/95 px-3.5 text-[0.95rem] font-semibold shadow-md ring-1 ring-linie backdrop-blur"
-                    >
-                      <Search aria-hidden className="h-4 w-4 shrink-0 text-see" />
-                      <span className="truncate">„{s.q}“</span>
-                      <X className="h-4 w-4 shrink-0" aria-label="Suchtext entfernen" />
-                    </button>
+                    <span className="pointer-events-auto flex min-h-11 max-w-full items-center rounded-full bg-flaeche/90 pl-3.5 text-[0.95rem] font-semibold shadow-md ring-1 ring-linie backdrop-blur">
+                      <Search aria-hidden className="mr-1.5 h-4 w-4 shrink-0 text-see" />
+                      <span className="max-w-[9rem] truncate">„{s.q}“</span>
+                      {/* Antippen: überall ↔ nur in der Auswahl */}
+                      <button
+                        type="button"
+                        onClick={() => s.setzeModus(s.nurAuswahl ? "ueberall" : "auswahl")}
+                        aria-label={s.nurAuswahl ? "Nur in deiner Auswahl – antippen für überall" : "Überall – antippen für nur in deiner Auswahl"}
+                        className="ml-1.5 flex min-h-9 items-center gap-1 rounded-full bg-see-zart px-2.5 text-[0.85rem] text-see"
+                      >
+                        {s.nurAuswahl ? <ListFilter aria-hidden className="h-4 w-4" /> : <Globe aria-hidden className="h-4 w-4" />}
+                        {s.nurAuswahl ? "Auswahl" : "Überall"}
+                      </button>
+                      <button type="button" onClick={() => s.setze({ q: null })} className="flex h-11 w-10 items-center justify-center" aria-label="Suchtext entfernen">
+                        <X aria-hidden className="h-4 w-4 shrink-0" />
+                      </button>
+                    </span>
                   )}
                   {s.gratis && (
                     <button
                       type="button"
                       onClick={() => s.setze({ gratis: null })}
-                      className="flex min-h-11 items-center gap-1.5 rounded-full bg-flaeche/95 px-3.5 text-[0.95rem] font-semibold shadow-md ring-1 ring-linie backdrop-blur"
+                      className="pointer-events-auto flex min-h-11 items-center gap-1.5 rounded-full bg-flaeche/95 px-3.5 text-[0.95rem] font-semibold shadow-md ring-1 ring-linie backdrop-blur"
                     >
                       <Tag aria-hidden className="h-4 w-4 text-see" /> Nur gratis <X className="h-4 w-4" aria-label="Filter entfernen" />
                     </button>
@@ -307,41 +347,12 @@ function KartenInhalt() {
                     <button
                       type="button"
                       onClick={() => s.setze({ neu: null })}
-                      className="flex min-h-11 items-center gap-1.5 rounded-full bg-flaeche/95 px-3.5 text-[0.95rem] font-semibold shadow-md ring-1 ring-linie backdrop-blur"
+                      className="pointer-events-auto flex min-h-11 items-center gap-1.5 rounded-full bg-flaeche/95 px-3.5 text-[0.95rem] font-semibold shadow-md ring-1 ring-linie backdrop-blur"
                     >
                       <Sparkles aria-hidden className="h-4 w-4 text-abendsonne" /> Nur neue <X className="h-4 w-4" aria-label="Filter entfernen" />
                     </button>
                   )}
-                </div>
-              )}
-              {!fehler && !laedt && events && anzahl > 0 ? (
-                // Antippen zeigt alle Veranstaltungen als Liste (Michis Wunsch: statt einzeln die Kreise anzutippen)
-                <button
-                  type="button"
-                  onClick={() => waehle((events ?? []).map((e) => e.id), undefined, true)}
-                  className="pointer-events-auto mx-4 mt-2 inline-flex min-h-11 items-center gap-2 rounded-full bg-flaeche/95 px-4 text-[0.95rem] font-semibold shadow-md ring-1 ring-linie backdrop-blur hover:bg-see-zart"
-                >
-                  <List className="h-5 w-5 shrink-0 text-see" />
-                  {`${anzahl >= MAX_KARTE ? `Über ${MAX_KARTE}` : anzahl} ${anzahl === 1 ? "Veranstaltung" : "Veranstaltungen"}`}
-                  <span className="rounded-full bg-see px-2.5 py-0.5 text-[0.85rem] text-white">Liste</span>
-                </button>
-              ) : (
-                <p className="mx-4 mt-2 inline-flex items-center gap-2 rounded-full bg-flaeche/95 px-3 py-1.5 text-[0.9rem] font-semibold shadow-md ring-1 ring-linie backdrop-blur">
-                  {fehler && !laedt ? (
-                    <button type="button" onClick={() => window.location.reload()} className="pointer-events-auto text-abendsonne">
-                      Laden hat nicht geklappt – antippen zum Neu-Laden
-                    </button>
-                  ) : laedt || !events ? (
-                    <>
-                      <LoaderCircle className="h-4 w-4 animate-spin" /> Wird geladen …
-                    </>
-                  ) : (
-                    <button type="button" onClick={() => sucheOeffnen("weit")} className="pointer-events-auto">
-                      Keine Veranstaltungen – größerer Umkreis oder Zeitraum?
-                    </button>
-                  )}
-                </p>
-              )}
+              </div>
               {bereit && !tippGesehen && !fokus && events && anzahl > 0 && (
                 <div className="pointer-events-auto mx-4 mt-2 flex max-w-sm items-start gap-2 rounded-2xl bg-flaeche/95 p-3 text-[0.95rem] shadow-md ring-1 ring-linie backdrop-blur">
                   <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-see/70 text-[0.8rem] font-bold text-white ring-2 ring-white">
