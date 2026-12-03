@@ -298,4 +298,17 @@ export const TOURISMUS_SEITEN: TourismusSeite[] = [
     standardOrt: "",
     horizontTage: 120,
   },
+  {
+    // Bezirksblatt für ganz Oberösterreich; robots.txt lädt KI-Sammler ausdrücklich ein. Eigene Event-Sitemap (~1.200 Seiten).
+    // „oticket“ = weiterverkaufte Ticket-Angebote (viele Gutscheine), „oesterreich“/„simbach“ = außerhalb OÖ → weg.
+    id: "tips-ooe",
+    name: "Tips – Veranstaltungen in Oberösterreich (tips.at)",
+    sitemaps: ["https://www.tips.at/sitemap"],
+    unterSitemap: /\/sitemap\/events\/page\/\d+$/,
+    urlMuster: /^https:\/\/www\.tips\.at\/events\/[a-z-]+\/\d+-[^/?#]+$/,
+    ohne: /\/events\/(oticket|oesterreich|simbach)\//,
+    region: "Oberösterreich",
+    standardOrt: "",
+    horizontTage: 120,
+  },
 ];
