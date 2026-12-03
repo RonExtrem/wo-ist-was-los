@@ -7,7 +7,7 @@ import { kiBereit, kiJson } from "@/lib/ki-server";
 import { ladeEvents } from "@/lib/events-server";
 import { ortFinden } from "@/lib/ort-server";
 import { KATEGORIEN } from "@/lib/kategorien";
-import { tagText, wienTag, zeitText } from "@/lib/datum";
+import { nachErstemTag, wannKurz, wienTag } from "@/lib/datum";
 import { sql } from "@/lib/db";
 import type { EventKurz } from "@/lib/event-typ";
 
@@ -17,6 +17,8 @@ export const maxDuration = 60;
 const PRO_TAG = 60;
 const TAG_MUSTER = /^\d{4}-\d{2}-\d{2}$/;
 const KAT_IDS = KATEGORIEN.map((k) => k.id);
+/** Umkreise wie im Fenster „Deine Suche“ (ohne „Nur im Ort“) */
+const UMKREISE_KM = [10, 25, 50, 75, 100, 150];
 
 interface Deutung {
   suchwort: string;
@@ -108,16 +110,27 @@ Frage: „${frage}“`,
 
     const kategorien = (d.kategorien ?? []).filter((k) => (KAT_IDS as readonly string[]).includes(k));
     const suchwort = (d.suchwort ?? "").trim().slice(0, 60);
-    const von = TAG_MUSTER.test(d.datum_von) && d.datum_von >= heute ? d.datum_von : "";
-    const bis = TAG_MUSTER.test(d.datum_bis) && (!von || d.datum_bis >= von) ? d.datum_bis : von;
+    // Datum prüfen: schon begonnener Zeitraum („dieses Wochenende“ am Sonntag) ab heute, nur „bis …“ = ab heute,
+    // ganz vorbei = ohne Datum, höchstens ein Jahr voraus (so weit sammelt die App)
+    const tag = (t: unknown) => (typeof t === "string" && TAG_MUSTER.test(t) ? t : "");
+    let von = tag(d.datum_von);
+    let bis = tag(d.datum_bis);
+    if (bis && bis < heute) von = bis = "";
+    if (bis && !von) von = heute;
+    if (von && von < heute) von = heute;
+    if (von > plusTage(heute, 366)) von = bis = "";
+    if (von && (!bis || bis < von)) bis = von;
     const ortName = (d.ort ?? "").trim().slice(0, 80);
     const ort = ortName ? await ortFinden(ortName).catch(() => null) : null;
     const mitte = ort ? { lat: ort.lat, lng: ort.lng } : { lat, lng };
-    let umkreis = d.umkreis_km > 0 ? Math.min(Math.round(d.umkreis_km), 200) : ort ? 25 : 50;
+    // Auf die Umkreise der App runden (sonst ist im Fenster „Deine Suche“ kein Knopf markiert)
+    const gewuenscht = d.umkreis_km > 0 ? d.umkreis_km : ort ? 25 : 50;
+    let umkreis = UMKREISE_KM.find((u) => u >= gewuenscht) ?? 150;
 
     const zeitraum = {
       von: (von ? new Date(Math.max(wienMitternacht(von).getTime(), jetzt.getTime())) : jetzt).toISOString(),
-      bis: (bis ? wienMitternacht(plusTage(bis, 1)) : new Date(jetzt.getTime() + (suchwort ? 366 : 60) * 86_400_000)).toISOString(),
+      // Eine Sekunde vor Mitternacht: ganztägige Termine des Folgetags (Beginn genau 0:00) gehören nicht dazu
+      bis: (bis ? new Date(wienMitternacht(plusTage(bis, 1)).getTime() - 1000) : new Date(jetzt.getTime() + (suchwort ? 366 : 60) * 86_400_000)).toISOString(),
     };
     const suchen = (mitKat: boolean, km: number | null) =>
       ladeEvents({
@@ -127,9 +140,11 @@ Frage: „${frage}“`,
         kategorien: mitKat && kategorien.length ? kategorien : undefined,
         nurGratis: !!d.nur_gratis,
         suche: suchwort || undefined,
-        max: 40,
+        // Großzügig laden: nach Beginn sortiert stünden sonst ganzjährige Führungen vorne und
+        // verdrängten, was am gefragten Tag wirklich los ist (unten neu sortiert)
+        max: 150,
         sortierung: "datum",
-      });
+      }).then((l) => l.sort(nachErstemTag(von || heute)));
     // Nichts gefunden → schrittweise lockern (erst Themen weg, dann weiter weg)
     let events: EventKurz[] = await suchen(true, umkreis);
     let gelockert = "";
@@ -148,7 +163,8 @@ Frage: „${frage}“`,
       .slice(0, 30)
       .map(
         (x) =>
-          `${x.id} | ${x.titel} | ${tagText(x.beginn, jetzt)}, ${zeitText(x)} | ${x.ortName}${x.entfernungKm != null ? ` (${Math.round(x.entfernungKm)} km)` : ""}${
+          // Schon vorher Begonnenes als „läuft bis …“ – sonst nennt die KI „am 1. Jänner“ bei einer Frage nach dem Mai
+          `${x.id} | ${x.titel} | ${wannKurz(x, von || heute, jetzt)} | ${x.ortName}${x.entfernungKm != null ? ` (${Math.round(x.entfernungKm)} km)` : ""}${
             x.gratis ? " | gratis" : ""
           }${x.kurzbeschreibung ? ` | ${x.kurzbeschreibung.replace(/\s+/g, " ").slice(0, 160)}` : ""}`
       )

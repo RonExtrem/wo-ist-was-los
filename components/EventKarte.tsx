@@ -7,7 +7,7 @@ import { MapPin, TriangleAlert, Clock, CalendarDays, ChevronDown } from "lucide-
 import type { EventKurz } from "@/lib/event-typ";
 import { LAENDER } from "@/lib/event-typ";
 import type { Ansicht } from "@/lib/client/app-zustand";
-import { kalenderblatt, laeuftGerade, tagText, zeitText } from "@/lib/datum";
+import { kalenderblatt, laeuftBisText, laeuftGerade, tagText, wienTag, zeitText } from "@/lib/datum";
 import { KategorieBild, kategorieInfo } from "./KategorieBild";
 import { HerzKnopf } from "./HerzKnopf";
 
@@ -111,6 +111,7 @@ export function EventKarte({
   ansicht = "gross",
   mitBild = false,
   weitere,
+  ab,
 }: {
   event: EventKurz;
   index?: number;
@@ -120,11 +121,21 @@ export function EventKarte({
   mitBild?: boolean;
   /** Weitere Termine derselben Veranstaltung → orangener Rand und „+N weitere Termine“ */
   weitere?: EventKurz[];
+  /**
+   * Erster Tag der Suche (YYYY-MM-DD). Was schon vorher begonnen hat (Führung „seit 1. Jänner“), zeigt dann diesen Tag
+   * im Kalenderblatt und „läuft bis …“ – sonst stünde bei einer Suche im Mai „Do 1. Jän“ da.
+   */
+  ab?: string;
 }) {
   const mehrere = !!weitere?.length;
   const hauptKat = event.kategorien[0] ?? "sonstiges";
   const kat = kategorieInfo(hauptKat);
-  const laeuft = laeuftGerade(event);
+  // Schon vor dem ersten Tag begonnen und an diesem Tag noch im Gang (was davor schon zu Ende war, zeigt sein eigenes Datum)
+  const vorher = !!ab && !!event.ende && wienTag(new Date(event.beginn)) < ab && wienTag(new Date(event.ende)) >= ab;
+  const laeuft = ab ? vorher : laeuftGerade(event);
+  const blattIso = vorher ? `${ab}T12:00:00Z` : event.beginn;
+  // „läuft bis 31. Dez“ sagt mehr als „läuft gerade“ – und passt auch, wenn der gesuchte Tag in der Zukunft liegt
+  const laeuftText = laeuft && event.ende ? laeuftBisText({ ...event, ende: event.ende }, ab) : "läuft gerade";
   const abgesagt = event.status === "abgesagt";
   const wann = `${zeigeTag && !laeuft ? `${tagText(event.beginn)} · ` : ""}${zeitText(event)}`;
   const titelKlasse = `font-titel text-foreground hyphens-auto [overflow-wrap:anywhere] ${abgesagt ? "line-through opacity-60" : ""}`;
@@ -162,7 +173,7 @@ export function EventKarte({
             <Bild event={event} kat={hauptKat} className="h-full w-full" />
           </div>
         ) : zeigeTag ? (
-          <Kalenderblatt iso={event.beginn} klein />
+          <Kalenderblatt iso={blattIso} klein />
         ) : (
           <div className="h-12 w-12 shrink-0 overflow-hidden rounded-xl">
             <KategorieBild kategorie={hauptKat} className="h-full w-full" />
@@ -172,9 +183,7 @@ export function EventKarte({
           <h3 className={`${titelKlasse} line-clamp-2 leading-snug ${mitBild ? "text-[1.02rem]" : "text-[1.1rem]"}`}>{event.titel}</h3>
           <p className="mt-0.5 truncate text-[0.9rem] text-gedaempft">
             {laeuft && event.ende ? (
-              <strong className="text-laerche">
-                läuft bis {kalenderblatt(event.ende).tag}. {kalenderblatt(event.ende).monat}
-              </strong>
+              <strong className="text-laerche">{laeuftText}</strong>
             ) : mitBild ? (
               wann
             ) : (
@@ -206,7 +215,7 @@ export function EventKarte({
           <Bild event={event} kat={hauptKat} className="h-full w-full" />
           {zeigeTag && (
             <div className="absolute left-2 top-2">
-              <Kalenderblatt iso={event.beginn} klein />
+              <Kalenderblatt iso={blattIso} klein />
             </div>
           )}
         </div>
@@ -215,7 +224,7 @@ export function EventKarte({
             {kat.name}
           </p>
           <h3 className={`${titelKlasse} mt-0.5 line-clamp-3 text-[1.05rem] leading-snug`}>{event.titel}</h3>
-          <p className="mt-1 truncate text-[0.85rem] text-gedaempft">{laeuft ? "läuft gerade" : zeitText(event)}</p>
+          <p className="mt-1 truncate text-[0.85rem] text-gedaempft">{laeuft ? laeuftText : zeitText(event)}</p>
           <p className="truncate text-[0.85rem] text-gedaempft">
             {land}
             {event.ortName}
@@ -238,11 +247,13 @@ export function EventKarte({
         <Bild event={event} kat={hauptKat} className="h-full w-full" />
         {zeigeTag && (
           <div className="absolute left-3 top-3">
-            <Kalenderblatt iso={event.beginn} />
+            <Kalenderblatt iso={blattIso} />
           </div>
         )}
         {laeuft && (
-          <span className="absolute bottom-3 left-3 rounded-full bg-laerche px-3 py-1 text-[0.85rem] font-bold text-white shadow">läuft gerade</span>
+          <span className="absolute bottom-3 left-3 rounded-full bg-laerche px-3 py-1 text-[0.85rem] font-bold text-white shadow">
+            {laeuftText}
+          </span>
         )}
       </div>
 

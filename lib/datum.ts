@@ -7,6 +7,7 @@ const tagMonat = fmt({ day: "numeric", month: "long" });
 const wochentagKurz = fmt({ weekday: "short" });
 const wochentagLang = fmt({ weekday: "long" });
 const uhrzeit = fmt({ hour: "2-digit", minute: "2-digit" });
+const jahrFmt = fmt({ year: "numeric" });
 const tagSchluessel = new Intl.DateTimeFormat("sv-SE", { timeZone: ZONE });
 
 export function wienTag(d: Date): string {
@@ -47,6 +48,11 @@ export function zeitText(e: { beginn: string; ende: string | null; ganztaegig: b
   // Über Mitternacht (z. B. 21:00–02:00) ist nicht mehrtägig – sonst ginge die Uhrzeit verloren
   const mehrtaegig = en && wienTag(en) !== wienTag(b) && (e.ganztaegig || en.getTime() - b.getTime() >= 20 * 3600_000);
   if (mehrtaegig) {
+    // Über Jahre (ganzjährige Führungen, Ausstellungen bis Ende nächsten Jahres): mit Jahreszahlen –
+    // sonst liest sich „1. Jänner – 31. Dezember“ wie ein einziges Jahr
+    const jahrB = jahrFmt.format(b);
+    const jahrE = jahrFmt.format(en);
+    if (jahrB !== jahrE && en.getTime() - b.getTime() > 60 * 86_400_000) return `${tagMonat.format(b)} ${jahrB} – ${tagMonat.format(en)} ${jahrE}`;
     const gleicherMonat = fmt({ month: "long" }).format(b) === fmt({ month: "long" }).format(en);
     const bisText = tagMonat.format(en);
     const vonText = gleicherMonat ? fmt({ day: "numeric" }).format(b) + "." : tagMonat.format(b);
@@ -71,6 +77,56 @@ export function kalenderblatt(iso: string) {
 /** Läuft das Event gerade (mehrtägig, schon begonnen)? */
 export function laeuftGerade(e: { beginn: string; ende: string | null }, jetzt = new Date()): boolean {
   return new Date(e.beginn) < jetzt && !!e.ende && new Date(e.ende) > jetzt;
+}
+
+/**
+ * „läuft bis 31. Dez“ – mit Jahr, wenn das Ende fast ein Jahr weg ist (z. B. Führungen bis Ende 2027).
+ * Endet es am Bezugstag selbst: „läuft bis 17:00 Uhr“ bzw. heute „läuft heute“ (nicht „läuft bis 3. Dez“ am 3. Dezember).
+ */
+export function laeuftBisText(e: { ende: string; ganztaegig: boolean }, bezugTag?: string, jetzt = new Date()): string {
+  const bezug = bezugTag ?? wienTag(jetzt);
+  const ende = new Date(e.ende);
+  if (wienTag(ende) === bezug) {
+    if (!e.ganztaegig) return `läuft bis ${uhrzeit.format(ende)} Uhr`;
+    if (bezug === wienTag(jetzt)) return "läuft heute";
+  }
+  const b = kalenderblatt(e.ende);
+  // Jahr nur, wenn das Ende fast ein Jahr weg ist („bis 31. Dez 2027“) – „bis 6. Jän“ im Dezember ist auch so klar
+  const weit = ende.getTime() - Date.parse(`${bezug}T12:00:00Z`) > 300 * 86_400_000;
+  return `läuft bis ${b.tag}. ${b.monat}${weit ? ` ${jahrFmt.format(ende)}` : ""}`;
+}
+
+type MitZeit = { beginn: string; ende: string | null };
+
+/**
+ * Reihenfolge für eine Suche „ab einem Tag“ (erster Tag des Zeitraums): nach dem ersten Tag, an dem es im Zeitraum
+ * stattfindet. Am selben Tag zuerst, was dort neu beginnt (nach Uhrzeit), danach schon vorher Begonnenes –
+ * kurze Feste vor ganzjährigen Angeboten (sonst stünde eine Führung „seit 1. Jänner“ ganz oben).
+ */
+export function nachErstemTag(ab: string): (x: MitZeit, y: MitZeit) => number {
+  const start = new Map<string, string>();
+  const tagVon = (e: MitZeit) => {
+    let t = start.get(e.beginn);
+    if (!t) start.set(e.beginn, (t = wienTag(new Date(e.beginn))));
+    return t;
+  };
+  const dauer = (e: MitZeit) => (e.ende ? Date.parse(e.ende) - Date.parse(e.beginn) : 0);
+  return (x, y) => {
+    const vx = tagVon(x) < ab;
+    const vy = tagVon(y) < ab;
+    const tx = vx ? ab : tagVon(x);
+    const ty = vy ? ab : tagVon(y);
+    if (tx !== ty) return tx < ty ? -1 : 1;
+    if (vx !== vy) return vx ? 1 : -1;
+    return vx ? dauer(x) - dauer(y) : x.beginn.localeCompare(y.beginn);
+  };
+}
+
+/** Eine Zeile „wann“ für kurze Listen: „Fr. 7. Mai · 19:00 Uhr“ – bei schon vorher Begonnenem „läuft bis 31. Dez“ */
+export function wannKurz(e: MitZeit & { ganztaegig: boolean }, ab?: string, jetzt = new Date()): string {
+  const bezug = ab ?? wienTag(jetzt);
+  if (e.ende && wienTag(new Date(e.beginn)) < bezug && wienTag(new Date(e.ende)) >= bezug) return laeuftBisText({ ...e, ende: e.ende }, bezug, jetzt);
+  return `${tagText(e.beginn, jetzt)} · ${zeitText(e)}`;
 }
 
 /** Zeitfenster für Schnellfilter. */

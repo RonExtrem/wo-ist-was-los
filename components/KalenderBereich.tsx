@@ -93,7 +93,7 @@ export function KalenderBereich({
           </span>
         ))}
       </div>
-      <div role="grid" className="grid grid-cols-7 gap-y-1">
+      <div role="group" aria-label="Tage zum Antippen" className="grid grid-cols-7 gap-y-1">
         {zellen.map((tag, i) => {
           if (!tag) return <span key={`leer-${i}`} />;
           const aus = tag < min || tag > max;

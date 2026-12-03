@@ -13,6 +13,7 @@ import { SuchFenster, SuchKarte, useSuchFensterZustand, type AbschnittId } from 
 import type { EventKurz } from "@/lib/event-typ";
 import { imSuchgebiet } from "@/lib/suchgebiet";
 import { termineZusammenfassenInReihenfolge } from "@/lib/client/termine-gruppieren";
+import { nachErstemTag, wienTag } from "@/lib/datum";
 
 const SATELLIT_SCHLUESSEL = "wiwl-karte-satellit";
 const TIPP_SCHLUESSEL = "wiwl-karte-zahlen-tipp";
@@ -83,9 +84,12 @@ function KartenInhalt() {
   };
 
   const stunde = useStunde(); // Zeitraum neu rechnen, wenn die App über Nacht offen blieb
+  const zeitraum = useMemo(() => (stunde ? suchZeitraum(s.zeit, s.datum, s.bisDatum) : null), [stunde, s.zeit, s.datum, s.bisDatum]);
+  // Erster Tag der Suche – schon vorher Begonnenes zeigt die Liste mit diesem Tag (wie unter „Suchen“)
+  const ab = zeitraum ? wienTag(zeitraum.von) : undefined;
   const abfrage = useMemo(() => {
-    if (!bereit || !stunde) return null;
-    const { von, bis } = suchZeitraum(s.zeit, s.datum, s.bisDatum);
+    if (!bereit || !zeitraum) return null;
+    const { von, bis } = zeitraum;
     return {
       lat: startpunkt.lat,
       lng: startpunkt.lng,
@@ -100,7 +104,7 @@ function KartenInhalt() {
       neu: w.neu,
       max: MAX_KARTE,
     };
-  }, [bereit, stunde, startpunkt.lat, startpunkt.lng, umkreisKm, s.zeit, s.datum, s.bisDatum, w, s.q]);
+  }, [bereit, zeitraum, startpunkt.lat, startpunkt.lng, umkreisKm, w, s.q]);
   const { events, laedt, fehler } = useEvents(abfrage);
 
   // Die Filter wirken schon auf dem Server – dazu die gezeigte Veranstaltung, auch wenn sie nicht in die Suche passt
@@ -111,15 +115,17 @@ function KartenInhalt() {
   const anzahl = events?.length ?? 0;
   const gewaehlt = useMemo(() => {
     const ids = new Set(auswahl);
+    // „Früher“ = erster Tag im gesuchten Zeitraum (eine Führung „seit 1. Jänner“ steht nicht vor allem anderen)
+    const reihenfolge = ab ? nachErstemTag(ab) : (a: EventKurz, b: EventKurz) => a.beginn.localeCompare(b.beginn);
     return liste
       .filter((e) => ids.has(e.id))
       .sort((a, b) =>
         alleListe
           ? // wie in „Suchen“: auf ganze km gerundet nächste zuerst, bei gleicher Entfernung das frühere
-            Math.round(a.entfernungKm ?? 9999) - Math.round(b.entfernungKm ?? 9999) || a.beginn.localeCompare(b.beginn)
-          : a.beginn.localeCompare(b.beginn),
+            Math.round(a.entfernungKm ?? 9999) - Math.round(b.entfernungKm ?? 9999) || reihenfolge(a, b)
+          : reihenfolge(a, b),
       );
-  }, [liste, auswahl, alleListe]);
+  }, [liste, auswahl, alleListe, ab]);
   /** So viele Karten zeigt die Gesamtliste höchstens (sonst wird das Handy langsam) */
   const MAX_ALLE = 200;
   // Gleiche Veranstaltung an mehreren Tagen nur einmal, mit „+N weitere Termine“ (Schalter in „Suchen“/Einstellungen)
@@ -458,7 +464,7 @@ function KartenInhalt() {
             </div>
             <ul className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain px-4 pb-4 pt-3">
               {(alleListe ? gewaehltSichtbar.slice(0, MAX_ALLE) : gewaehltSichtbar).map((e, i) => (
-                <EventKarte key={e.id} event={e} index={i} ansicht="liste" mitBild weitere={weitereTermine?.get(e.id)} />
+                <EventKarte key={e.id} event={e} index={i} ansicht="liste" mitBild weitere={weitereTermine?.get(e.id)} ab={ab} />
               ))}
               {alleListe && gewaehltSichtbar.length > MAX_ALLE && (
                 <li className="rounded-2xl bg-flaeche-2 p-4 text-[0.95rem] text-gedaempft">

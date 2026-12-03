@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type
 import Link from "next/link";
 import { ArrowLeft, CalendarDays, List, LoaderCircle, MapPin, Mic, Search, Sparkles, X } from "lucide-react";
 import type { EventKurz } from "@/lib/event-typ";
-import { tagText, zeitText } from "@/lib/datum";
+import { laeuftBisText, tagText, wannKurz, wienTag } from "@/lib/datum";
 import { useApp } from "@/lib/client/app-zustand";
 import { KategorieBild } from "@/components/KategorieBild";
 import { ModusWahl } from "@/components/SuchFenster";
@@ -94,6 +94,7 @@ export function SuchFeld({
   nurAuswahl = false,
   setzeModus,
   uebernehmen,
+  datumBereich,
 }: {
   /** Aktuell angewendeter Suchbegriff */
   wert: string;
@@ -113,6 +114,8 @@ export function SuchFeld({
   setzeModus?: (m: "ueberall" | "auswahl") => void;
   /** Vorschlag der KI als Suche übernehmen (Adress-Angaben; ggf. anderer Ort) */
   uebernehmen?: (angaben: Record<string, string | null>, ort: { name: string; lat: number; lng: number } | null) => void;
+  /** Selbst gewähltes Datum (ISO von/bis + Text „7.–9. Mai“): Vorschläge nur dafür statt für 12 Monate */
+  datumBereich?: { von: string; bis: string; text: string } | null;
 }) {
   const { api, startpunkt } = useApp();
   const [text, setText] = useState(wert);
@@ -136,6 +139,8 @@ export function SuchFeld({
     : "";
 
   // Vorschläge laden (kurz warten, bis man fertig getippt hat; alte Anfragen abbrechen)
+  const datumVon = datumBereich?.von ?? "";
+  const datumBis = datumBereich?.bis ?? "";
   useEffect(() => {
     if (!genug) return;
     const abbruch = new AbortController();
@@ -146,8 +151,9 @@ export function SuchFeld({
         lat: String(lat),
         lng: String(lng),
         radius: String(radiusWirksam),
-        von: jetzt.toISOString(),
-        bis: new Date(jetzt.getTime() + 365 * 86_400_000).toISOString(),
+        // Gewähltes Datum gilt auch hier – sonst passt die Trefferzahl nicht zur Liste danach
+        von: datumVon || jetzt.toISOString(),
+        bis: datumBis || new Date(jetzt.getTime() + 365 * 86_400_000).toISOString(),
         q: sauber,
         max: String(MAX_LADEN),
       });
@@ -164,7 +170,7 @@ export function SuchFeld({
       clearTimeout(t);
       abbruch.abort();
     };
-  }, [sauber, genug, lat, lng, radiusWirksam, filterText]);
+  }, [sauber, genug, lat, lng, radiusWirksam, filterText, datumVon, datumBis]);
 
   // ── KI-Assistent ──
   const [ki, setKi] = useState<KiAntwort | null>(null);
@@ -304,6 +310,8 @@ export function SuchFeld({
   const anzahl = aktuell ? liste.length : null;
   const umkreisText = !nurAuswahl ? "überall, alle Themen" : radius === "alle" ? "in deiner Auswahl" : `bis ${radius} km, in deiner Auswahl`;
   const googleLink = `https://www.google.com/search?q=${encodeURIComponent(sauber)}`;
+  // Erster Tag der Vorschläge: schon vorher Begonnenes heißt dann „läuft bis …“ statt „Do 1. Jänner“
+  const abTag = datumVon ? wienTag(new Date(datumVon)) : undefined;
 
   return (
     <div
@@ -439,7 +447,9 @@ export function SuchFeld({
                       <strong className="font-titel text-[1.35rem]">
                         {anzahl >= MAX_LADEN ? `über ${MAX_LADEN}` : anzahl} {anzahl === 1 ? "Treffer" : "Treffer"}
                       </strong>
-                      <span className="block text-[0.88rem] text-gedaempft">nächste 12 Monate · {umkreisText}</span>
+                      <span className="block text-[0.88rem] text-gedaempft">
+                        {datumBereich ? datumBereich.text : "nächste 12 Monate"} · {umkreisText}
+                      </span>
                     </>
                   )}
                 </p>
@@ -514,7 +524,7 @@ export function SuchFeld({
                             <Markiert text={e.titel} suche={sauber} />
                           </span>
                           <span className="mt-0.5 flex items-center gap-1 truncate text-[0.88rem] text-gedaempft">
-                            <CalendarDays className="h-4 w-4 shrink-0" /> {tagText(e.beginn)} · {zeitText(e)}
+                            <CalendarDays className="h-4 w-4 shrink-0" /> {wannKurz(e, abTag)}
                           </span>
                           <span className="flex items-center gap-1 text-[0.88rem] text-gedaempft">
                             <MapPin className="h-4 w-4 shrink-0" /> <span className="truncate">{e.ortName}</span>
@@ -563,6 +573,12 @@ function GoogleKnopf({ link, text }: { link: string; text: string }) {
   );
 }
 
+/** Tag einer Veranstaltung in der KI-Antwort – schon vorher Begonnenes (ganzjährige Führung) als „läuft bis …“ */
+function kiTag(e: EventKurz, ab?: string): string {
+  const bezug = ab ?? wienTag(new Date());
+  return e.ende && wienTag(new Date(e.beginn)) < bezug && wienTag(new Date(e.ende)) >= bezug ? laeuftBisText({ ...e, ende: e.ende }, bezug) : tagText(e.beginn);
+}
+
 /** Antwort des KI-Assistenten mit den genannten Veranstaltungen */
 function KiKarte({
   ki,
@@ -607,7 +623,7 @@ function KiKarte({
                     <span className="min-w-0 flex-1">
                       <span className="line-clamp-2 font-semibold leading-snug">{e.titel}</span>
                       <span className="block truncate text-[0.88rem] text-gedaempft">
-                        {tagText(e.beginn)} · {e.ortName}
+                        {kiTag(e, ki.uebernahme?.datum ?? undefined)} · {e.ortName}
                         {e.entfernungKm != null ? ` · ${Math.round(e.entfernungKm)} km` : ""}
                       </span>
                     </span>
@@ -623,7 +639,7 @@ function KiKarte({
                 onClick={alsListe}
                 className="flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-see px-4 font-semibold text-white shadow"
               >
-                <List className="h-5 w-5" /> {ki.anzahl > 1 ? `Alle ${ki.anzahl >= 40 ? "passenden" : ki.anzahl} als Liste zeigen` : "Als Liste zeigen"}
+                <List className="h-5 w-5" /> {ki.anzahl > 1 ? `Alle ${ki.anzahl >= 150 ? "passenden" : ki.anzahl} als Liste zeigen` : "Als Liste zeigen"}
               </button>
             )}
             {!ki.anzahl && <GoogleKnopf link={googleLink} text={ki.frage} />}

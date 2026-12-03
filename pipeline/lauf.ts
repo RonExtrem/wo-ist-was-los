@@ -7,7 +7,6 @@ import { speichereEvents, verschwundeneMarkieren, leereStatistik } from "./speic
 import { kaerntnerMessen } from "./quellen/kaerntner-messen.ts";
 import { BUNDESLAENDER, meinbezirkQuelle } from "./quellen/meinbezirk.ts";
 import { KI_SEITEN, kiQuelle } from "./quellen/ki-seiten.ts";
-import { kiAufrufeBisher } from "./lib/gemini.ts";
 import { GEMEINDEN, gemeindeQuelle } from "./quellen/gemeinde-kalender.ts";
 import { kranjskaGora } from "./quellen/kranjska-gora.ts";
 import { suedtirol } from "./quellen/suedtirol.ts";

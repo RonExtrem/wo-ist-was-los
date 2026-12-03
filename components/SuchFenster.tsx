@@ -21,11 +21,13 @@ import { wienTag } from "@/lib/datum";
 
 const tagFmt = new Intl.DateTimeFormat("de-AT", { weekday: "short", day: "numeric", month: "short", timeZone: "Europe/Vienna" });
 const tagOhneWochentag = new Intl.DateTimeFormat("de-AT", { day: "numeric", month: "short", timeZone: "Europe/Vienna" });
-/** „Sa., 26. Dez.“ bzw. „26. Dez. – 2. Jän.“ */
+/** „Sa., 26. Dez.“, „7.–9. Mai“ (gleicher Monat, passt in eine Zeile) bzw. „28. Dez. – 2. Jän.“ */
 export function datumText(von: string, bis: string): string {
   const v = new Date(`${von}T12:00:00`);
   if (!bis || bis <= von) return tagFmt.format(v);
-  return `${tagOhneWochentag.format(v)} – ${tagOhneWochentag.format(new Date(`${bis}T12:00:00`))}`;
+  const b = tagOhneWochentag.format(new Date(`${bis}T12:00:00`));
+  if (von.slice(0, 7) === bis.slice(0, 7)) return `${Number(von.slice(8))}.–${b}`;
+  return `${tagOhneWochentag.format(v)} – ${b}`;
 }
 /** Datum + Tage (YYYY-MM-DD) */
 function plusTage(tag: string, n: number): string {
@@ -113,7 +115,7 @@ function Wahl({ icon: Icon, farbe, wert }: { icon: typeof MapPin; farbe: string;
       <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-white" style={{ background: farbe }}>
         <Icon aria-hidden className="h-4 w-4" />
       </span>
-      <span className="min-w-0 flex-1 text-[0.98rem] font-semibold leading-snug [overflow-wrap:anywhere]">{wert}</span>
+      <span className="min-w-0 flex-1 text-[0.98rem] font-semibold leading-snug hyphens-auto [overflow-wrap:break-word]">{wert}</span>
     </span>
   );
 }
@@ -147,7 +149,7 @@ function Abschnitt({
           <span className="block text-[0.9rem] font-bold leading-tight" style={{ color: farbe }}>
             {frage}
           </span>
-          <span className="block text-[1.05rem] font-semibold leading-snug [overflow-wrap:anywhere]">{wert}</span>
+          <span className="block text-[1.05rem] font-semibold leading-snug hyphens-auto [overflow-wrap:break-word]">{wert}</span>
         </span>
         <ChevronDown aria-hidden className={`h-6 w-6 shrink-0 text-gedaempft transition-transform ${offen ? "rotate-180" : ""}`} />
       </button>
@@ -313,14 +315,21 @@ export function SuchKarte({
         aria-label={`Deine Suche: ${t.auswahl.join(", ")}. Antippen zum Ändern`}
         className="flex w-full items-center gap-2 rounded-2xl bg-flaeche/85 py-1.5 pl-3 pr-1.5 text-left shadow-md ring-1 ring-linie backdrop-blur-md transition-transform active:scale-[0.99]"
       >
-        <span className="line-clamp-2 min-w-0 flex-1 text-[0.92rem] font-semibold leading-snug">
-          {teile.map((x, i) => (
-            <span key={i} className="whitespace-nowrap">
-              <span aria-hidden className="mr-1 inline-block h-2 w-2 rounded-full align-middle" style={{ background: x.farbe }} />
-              {x.text}
-              {i < teile.length - 1 && <span className="mx-1 text-gedaempft">·</span>}{" "}
-            </span>
-          ))}
+        <span className="line-clamp-3 min-w-0 flex-1 text-[0.92rem] font-semibold leading-snug">
+          {teile.map((x, i) => {
+            // Punkt + erstes Wort bleiben zusammen, sonst darf die Zeile überall umbrechen
+            // (vorher war alles „nowrap“ – dann wurde „Alle Entfernungen“ rechts abgeschnitten statt in die 2. Zeile zu rutschen)
+            const [erstes, ...rest] = x.text.split(" ");
+            return (
+              <span key={i} className="mr-2.5">
+                <span className="whitespace-nowrap">
+                  <span aria-hidden className="mr-1 inline-block h-2 w-2 rounded-full align-middle" style={{ background: x.farbe }} />
+                  {erstes}
+                </span>
+                {rest.length > 0 && ` ${rest.join(" ")}`}{" "}
+              </span>
+            );
+          })}
         </span>
         <span className="flex shrink-0 items-center gap-1 rounded-full bg-see px-3 py-2 text-[0.88rem] font-bold text-white">
           <Pencil aria-hidden className="h-4 w-4" /> Ändern

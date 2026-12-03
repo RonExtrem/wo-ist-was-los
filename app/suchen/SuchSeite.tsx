@@ -10,9 +10,9 @@ import { useStunde } from "@/lib/client/use-stunde";
 import { suchZeitraum, useSuche } from "@/lib/client/suche";
 import { EventListe } from "@/components/EventListe";
 import { SuchFeld } from "@/components/SuchFeld";
-import { ModusWahl, SuchFenster, SuchKarte, useSuchFensterZustand, useSuchTexte } from "@/components/SuchFenster";
+import { ModusWahl, SuchFenster, SuchKarte, datumText, useSuchFensterZustand, useSuchTexte } from "@/components/SuchFenster";
 import { type EventKurz } from "@/lib/event-typ";
-import { laeuftGerade, tagUeberschrift, wienTag } from "@/lib/datum";
+import { laeuftGerade, nachErstemTag, tagUeberschrift, wienTag } from "@/lib/datum";
 import { termineZusammenfassenInReihenfolge } from "@/lib/client/termine-gruppieren";
 
 /** Bei „Nach Entfernung“: Liste in Entfernungs-Abschnitte teilen statt nach Tagen */
@@ -24,6 +24,8 @@ const ABSTAENDE = [
   { bis: 100, titel: "50 bis 100 km" },
   { bis: Infinity, titel: "Über 100 km" },
 ];
+/** Ein Abschnitt der Liste (ein Tag, eine Entfernung oder „Läuft gerade“) */
+type Gruppe = { titel: string; events: EventKurz[]; laufend?: boolean };
 /** Höchstens so viele Veranstaltungen in der Liste (darüber: Hinweis zum Eingrenzen) */
 const MAX_LISTE = 500;
 
@@ -41,9 +43,12 @@ export function SuchSeite() {
   const sortWahl = useSearchParams().get("sort") === "datum" ? "datum" : "naehe";
   const sort: "naehe" | "datum" = einTag ? "naehe" : sortWahl;
   const stunde = useStunde(); // rechnet den Zeitraum neu, wenn die App über Nacht offen blieb
+  const zeitraum = useMemo(() => (stunde ? suchZeitraum(zeit, datum, bisDatum) : null), [stunde, zeit, datum, bisDatum]);
+  // Erster Tag der Suche: Was schon vorher begonnen hat, zeigt die Liste mit diesem Tag (nicht mit „Do 1. Jän“)
+  const ab = zeitraum ? wienTag(zeitraum.von) : undefined;
   const abfrage = useMemo(() => {
-    if (!bereit || !stunde) return null;
-    const { von, bis } = suchZeitraum(zeit, datum, bisDatum);
+    if (!bereit || !zeitraum) return null;
+    const { von, bis } = zeitraum;
     // Bei Suchtext „Überall“ gelten Ort/Umkreis/Themen nicht (siehe useSuche → wirksam)
     return {
       lat: startpunkt.lat,
@@ -60,7 +65,7 @@ export function SuchSeite() {
       max: MAX_LISTE,
       sort,
     };
-  }, [bereit, stunde, startpunkt.lat, startpunkt.lng, zeit, datum, bisDatum, wirksam, q, sort]);
+  }, [bereit, zeitraum, startpunkt.lat, startpunkt.lng, wirksam, q, sort]);
   const { events, fehler, laedt } = useEvents(abfrage);
   // Datum mehr als 60 Tage voraus?
   // (gemessen an der Stunde aus useStunde – „jetzt“ darf beim Zeichnen nicht direkt abgefragt werden)
@@ -77,42 +82,40 @@ export function SuchSeite() {
 
   // Nach Tagen gruppieren; laufende mehrtägige Events kommen oben in „Läuft gerade“.
   // Bei „Nach Entfernung“ stattdessen nach Entfernung – innerhalb eines Abschnitts aber nach Datum (Michis Wunsch).
-  const gruppen = useMemo(() => {
-    if (!events) return [];
+  // „Nach Datum“ heißt dabei immer: der erste Tag, an dem es im gesuchten Zeitraum stattfindet. Eine Führung „seit 1. Jänner“
+  // steht bei einer Suche 7.–9. Mai also beim 7. Mai – nach dem, was dort neu beginnt (Michi: „wieder Einträge von Jänner“).
+  const gruppen = useMemo((): Gruppe[] => {
+    if (!events || !ab) return [];
+    const reihenfolge = nachErstemTag(ab);
     if (sort === "naehe") {
       const abschnitte = ABSTAENDE.map((a) => ({ titel: a.titel, events: [] as EventKurz[] }));
       for (const e of sichtbar) {
         const km = e.entfernungKm ?? Infinity;
         abschnitte[ABSTAENDE.findIndex((a) => km <= a.bis)].events.push(e);
       }
-      for (const a of abschnitte) a.events.sort((x, y) => x.beginn.localeCompare(y.beginn));
+      for (const a of abschnitte) a.events.sort(reihenfolge);
       return abschnitte.filter((a) => a.events.length);
     }
-    // Eigenes Datum: Was schon VOR dem gewählten Tag begonnen hat (Ausstellung, mehrtägiger Kirchtag), läuft dort noch –
-    // es gehört oben in „Läuft an diesem Tag“, nicht unter seinen Starttag (sonst stünde „12. Dezember“ bei einer Suche im August)
-    // Von–bis: Tag für Tag ab dem ersten Tag. Schon vorher Begonnenes steht beim ersten Tag – nach dem, was dort neu
-    // beginnt, kurze Feste (Kirchtag) vor ganzjährigen Angeboten (Führungen, Ausstellungen).
-    const ab = zeit === "datum" && datum ? datum : null;
-    const dauer = (e: EventKurz) => (e.ende ? new Date(e.ende).getTime() - new Date(e.beginn).getTime() : 0);
+    // Eigenes Datum (ein Tag oder von–bis): Tag für Tag ab dem ersten Tag. Schon vorher Begonnenes (Ausstellung,
+    // mehrtägiger Kirchtag) steht beim ersten Tag – kurze Feste vor ganzjährigen Angeboten.
+    // Ohne eigenes Datum: Laufendes oben unter „Läuft gerade“.
+    const mitDatum = zeit === "datum";
     const laufend: EventKurz[] = [];
-    const vorher: EventKurz[] = [];
     const nachTag = new Map<string, EventKurz[]>();
-    for (const e of sichtbar) {
+    for (const e of [...sichtbar].sort(reihenfolge)) {
       const t = wienTag(new Date(e.beginn));
-      if (ab && t < ab) vorher.push(e);
-      else if (!ab && laeuftGerade(e)) laufend.push(e);
-      else nachTag.set(t, [...(nachTag.get(t) ?? []), e]);
+      if (!mitDatum && laeuftGerade(e)) laufend.push(e);
+      else {
+        const tag = t < ab ? ab : t;
+        nachTag.set(tag, [...(nachTag.get(tag) ?? []), e]);
+      }
     }
-    if (ab && vorher.length) {
-      vorher.sort((x, y) => dauer(x) - dauer(y));
-      nachTag.set(ab, [...(nachTag.get(ab) ?? []), ...vorher]);
-    }
-    const g = [...nachTag.entries()]
+    const g: Gruppe[] = [...nachTag.entries()]
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([tag, liste]) => ({ titel: tagUeberschrift(tag), events: liste }));
-    if (laufend.length) g.unshift({ titel: "Läuft gerade", events: laufend });
+    if (laufend.length) g.unshift({ titel: "Läuft gerade", events: laufend, laufend: true });
     return g;
-  }, [events, sichtbar, sort, zeit, datum]);
+  }, [events, ab, sichtbar, sort, zeit]);
 
   const anzeigenText = !events
     ? "Wird gesucht …"
@@ -164,8 +167,14 @@ export function SuchSeite() {
       <SuchFeld
         key={q}
         wert={q}
-        // Gleicher Zeitraum wie die Vorschläge (12 Monate), damit die Trefferzahl in der Liste stimmt
-        suchen={(t) => setze(t ? { q: t, zeit: "jahr" } : { q: null })}
+        // Gleicher Zeitraum wie die Vorschläge (12 Monate), damit die Trefferzahl in der Liste stimmt –
+        // ein selbst gewähltes Datum bleibt aber (sonst wäre „7.–9. Mai“ nach dem Tippen von „Konzert“ weg)
+        suchen={(t) => setze(t ? { q: t, ...(zeit === "datum" ? {} : { zeit: "jahr" }) } : { q: null })}
+        datumBereich={
+          zeit === "datum" && zeitraum
+            ? { von: zeitraum.von.toISOString(), bis: zeitraum.bis.toISOString(), text: datumText(datum, bisDatum) }
+            : null
+        }
         lat={startpunkt.lat}
         lng={startpunkt.lng}
         radius={radius === "alle" ? "alle" : Number(radius) || 50}
@@ -305,8 +314,8 @@ export function SuchSeite() {
             )}
           </div>
         )}
-        {/* Gewähltes Datum weit in der Zukunft: dort ist meist noch wenig eingetragen */}
-        {events && !laedt && zeit === "datum" && weitWeg && events.length < 15 && (
+        {/* Gewähltes Datum weit in der Zukunft: dort ist meist noch wenig eingetragen (nicht bei Suchwort/Thema – da ist wenig normal) */}
+        {events && !laedt && zeit === "datum" && weitWeg && events.length < 15 && !q && !kat.length && (
           <p className="mb-3 rounded-2xl bg-abendsonne-zart p-4 text-[0.95rem] leading-snug text-abendsonne">
             Für dieses Datum sind erst wenige Veranstaltungen eingetragen – viele Veranstalter melden ihre Termine erst ein paar Wochen vorher. Die App
             sammelt jede Nacht neu, schau später nochmal rein.
@@ -331,7 +340,14 @@ export function SuchSeite() {
               {g.titel}
             </h2>
             <div className="mt-2">
-              <EventListe events={g.events} zeigeTag={sort === "naehe" || g.titel.startsWith("Läuft")} weitereTermine={weitere} />
+              <EventListe
+                // Kalenderblatt nur, wo die Überschrift keinen Tag nennt (Entfernung); bei „Läuft gerade“ sagt die Karte „läuft bis …“
+                events={g.events}
+                zeigeTag={sort === "naehe"}
+                weitereTermine={weitere}
+                // „Läuft gerade“ heißt: jetzt – dort zählt die Uhrzeit, nicht der erste Tag der Suche
+                ab={g.laufend ? undefined : ab}
+              />
             </div>
           </section>
         ))}

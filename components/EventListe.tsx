@@ -44,9 +44,12 @@ export function EventListe({
   events,
   zeigeTag = true,
   weitereTermine,
+  ab,
 }: {
   events: EventKurz[];
   zeigeTag?: boolean;
+  /** Erster Tag der Suche – schon vorher Begonnenes zeigt diesen Tag (siehe EventKarte) */
+  ab?: string;
   /** Weitere Termine derselben Veranstaltung (siehe termineZusammenfassen) */
   weitereTermine?: Map<string, EventKurz[]>;
 }) {
@@ -56,7 +59,7 @@ export function EventListe({
   return (
     <ul className={klasse}>
       {events.map((e, i) => (
-        <EventKarte key={e.id} event={e} index={i} zeigeTag={zeigeTag} ansicht={ansicht} weitere={weitereTermine?.get(e.id)} />
+        <EventKarte key={e.id} event={e} index={i} zeigeTag={zeigeTag} ansicht={ansicht} weitere={weitereTermine?.get(e.id)} ab={ab} />
       ))}
     </ul>
   );

@@ -8,7 +8,7 @@ import { useSearchParams } from "next/navigation";
 import { useApp } from "@/lib/client/app-zustand";
 import { adresseErsetzen } from "@/lib/client/zurueck-taste";
 import { landVonRegion } from "@/lib/regionen";
-import { zeitfenster } from "@/lib/datum";
+import { wienTag, zeitfenster } from "@/lib/datum";
 
 export const ZEITEN = [
   { id: "heute-morgen", text: "Heute & morgen" },
@@ -66,8 +66,10 @@ export function useSuche() {
 
   const datum = params.get("datum") ?? "";
   const bisDatum = params.get("bisdatum") ?? "";
+  // Gewähltes Datum schon ganz vorbei (die App blieb tagelang offen)? Dann wieder der normale Zeitraum statt „Nichts gefunden“
+  const datumVorbei = (bisDatum > datum ? bisDatum : datum) < wienTag(new Date());
   const zeit: ZeitWahl =
-    params.get("zeit") === "datum" && TAG_MUSTER.test(datum)
+    params.get("zeit") === "datum" && TAG_MUSTER.test(datum) && !datumVorbei
       ? "datum"
       : ((ZEITEN.find((z) => z.id === params.get("zeit"))?.id ?? "monat") as ZeitId);
   const radius = (params.get("radius") ?? String(einstellungen.umkreisKm)) as string;
