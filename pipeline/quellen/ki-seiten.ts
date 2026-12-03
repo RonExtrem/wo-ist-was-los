@@ -115,7 +115,7 @@ export function prompt(seite: KiSeite, text: string): string {
   const heute = wienTag(new Date());
   return `Du liest den Text einer Webseite und listest alle darin genannten Veranstaltungen auf.
 Heute ist der ${heute}. Region: ${seite.region} (${seite.land}).
-${seite.hinweis ? `Hinweis zur Seite: ${seite.hinweis}\n` : ""}
+${seite.hinweis ? `Hinweis zur Seite (hat Vorrang vor den Regeln unten): ${seite.hinweis}\n` : ""}
 Regeln:
 - Nur Veranstaltungen, die wirklich im Text stehen. Nichts erfinden, nichts aus eigenem Wissen ergänzen.
 - Nur künftige oder laufende Veranstaltungen (Ende am oder nach ${heute}).

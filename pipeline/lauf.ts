@@ -21,6 +21,7 @@ import { edmOesterreich } from "./quellen/edm-oesterreich.ts";
 import { grazTourismus } from "./quellen/graz-tourismus.ts";
 import { TOURISMUS_SEITEN, tourismusQuelle } from "./quellen/tourismus-jsonld.ts";
 import { napovednik } from "./quellen/napovednik.ts";
+import { GROSSVERANSTALTUNGEN } from "./quellen/grossveranstaltungen.ts";
 import { aufraeumen } from "./aufraeumen.ts";
 
 // Reihenfolge = Wichtigkeit: Kärnten und Grenzgebiete zuerst, dann die anderen Bundesländer
@@ -36,6 +37,8 @@ const ALLE_QUELLEN: Quelle[] = [
   suedtirol,
   dolomiti,
   ...KI_SEITEN.map(kiQuelle),
+  // Große jährliche Veranstaltungen von ihrer offiziellen Seite (Opernball, Hahnenkamm, Frequency, Bike Week …)
+  ...GROSSVERANSTALTUNGEN.map((s) => ({ ...kiQuelle(s), leerOk: true })), // ohne neuen Termin kommt nichts – normal
   // Große Konzerte & Festivals in ganz Österreich (+ Slowenien/Italien)
   festivalAlarm,
   edmOesterreich,

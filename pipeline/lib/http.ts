@@ -14,14 +14,22 @@ async function verbotenePfadeFuer(origin: string): Promise<string[]> {
     const res = await fetch(`${origin}/robots.txt`, { headers: { "User-Agent": KENNUNG }, signal: AbortSignal.timeout(15_000) });
     if (res.ok) {
       const text = await res.text();
-      // Nur der Block für „*“ ist für uns relevant
+      // Nur der Block für „*“ ist für uns relevant. Mehrere „User-agent“-Zeilen direkt hintereinander bilden EINEN Block
+      // (z. B. „User-agent: *“ + „User-agent: GPTBot“ + „Disallow: /“ → gilt auch für „*“).
       let imStern = false;
+      let vorherAgent = false;
       for (const zeile of text.split(/\r?\n/)) {
-        const [schluessel, ...rest] = zeile.split(":");
+        const [schluessel, ...rest] = zeile.replace(/#.*/, "").split(":");
         const wert = rest.join(":").trim();
         const k = schluessel.trim().toLowerCase();
-        if (k === "user-agent") imStern = wert === "*";
-        else if (imStern && k === "disallow" && wert) verboten.push(wert);
+        if (!k) continue;
+        if (k === "user-agent") {
+          imStern = (vorherAgent && imStern) || wert === "*";
+          vorherAgent = true;
+          continue;
+        }
+        vorherAgent = false;
+        if (imStern && k === "disallow" && wert) verboten.push(wert);
       }
     }
   } catch {
