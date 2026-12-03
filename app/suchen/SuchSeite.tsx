@@ -85,19 +85,24 @@ export function SuchSeite() {
       for (const a of abschnitte) a.events.sort((x, y) => x.beginn.localeCompare(y.beginn));
       return abschnitte.filter((a) => a.events.length);
     }
+    // Eigenes Datum: Was schon VOR dem gewählten Tag begonnen hat (Ausstellung, mehrtägiger Kirchtag), läuft dort noch –
+    // es gehört oben in „Läuft an diesem Tag“, nicht unter seinen Starttag (sonst stünde „12. Dezember“ bei einer Suche im August)
+    const ab = zeit === "datum" && datum ? datum : null;
     const laufend: EventKurz[] = [];
     const nachTag = new Map<string, EventKurz[]>();
     for (const e of sichtbar) {
-      if (laeuftGerade(e)) laufend.push(e);
-      else {
-        const t = wienTag(new Date(e.beginn));
-        nachTag.set(t, [...(nachTag.get(t) ?? []), e]);
-      }
+      const t = wienTag(new Date(e.beginn));
+      if (ab ? t < ab : laeuftGerade(e)) laufend.push(e);
+      else nachTag.set(t, [...(nachTag.get(t) ?? []), e]);
     }
     const g = [...nachTag.entries()].map(([tag, liste]) => ({ titel: tagUeberschrift(tag), events: liste }));
-    if (laufend.length) g.unshift({ titel: "Läuft gerade", events: laufend });
+    // Bei eigenem Datum: kurze Feste (Kirchtag, 8 Tage) vor ganzjährigen Angeboten (Führungen, Ausstellungen)
+    const dauer = (e: EventKurz) => (e.ende ? new Date(e.ende).getTime() - new Date(e.beginn).getTime() : 0);
+    if (ab) laufend.sort((x, y) => dauer(x) - dauer(y));
+    if (laufend.length)
+      g.unshift({ titel: !ab ? "Läuft gerade" : bisDatum && bisDatum > ab ? "Läuft in diesem Zeitraum" : "Läuft an diesem Tag", events: laufend });
     return g;
-  }, [events, sichtbar, sort]);
+  }, [events, sichtbar, sort, zeit, datum, bisDatum]);
 
   const anzeigenText = !events
     ? "Wird gesucht …"
@@ -314,7 +319,7 @@ export function SuchSeite() {
               {g.titel}
             </h2>
             <div className="mt-2">
-              <EventListe events={g.events} zeigeTag={sort === "naehe" || g.titel === "Läuft gerade"} weitereTermine={weitere} />
+              <EventListe events={g.events} zeigeTag={sort === "naehe" || g.titel.startsWith("Läuft")} weitereTermine={weitere} />
             </div>
           </section>
         ))}
