@@ -2,7 +2,8 @@
 
 // Reihenfolge: das erste Modell, das antwortet, wird verwendet. (Google-Suche ist in der Gratis-Stufe NICHT verfügbar.)
 const MODELLE = (process.env.GEMINI_MODELLE ?? "gemini-3.5-flash,gemini-3.5-flash-lite,gemini-3.1-flash-lite").split(",");
-const MAX_AUFRUFE = Number(process.env.KI_MAX_AUFRUFE ?? 80);
+// 26 KI-Seiten + 38 Großveranstaltungen + Stadtjournal; unveränderte Seiten kosten nichts (ki_cache). Wiederholungen zählen mit.
+const MAX_AUFRUFE = Number(process.env.KI_MAX_AUFRUFE ?? 140);
 const ABSTAND_MS = 4500; // höchstens ~13 Anfragen pro Minute
 
 let aufrufe = 0;

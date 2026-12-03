@@ -14,6 +14,12 @@ export interface TourismusSeite {
   name: string;
   /** Sitemaps mit den Veranstaltungsseiten (auch ein Sitemap-Verzeichnis, dann siehe `unterSitemap`) */
   sitemaps: string[];
+  /** Statt/zusätzlich zur Sitemap: Übersichtsseiten durchblättern (Seite 1, 2, … bis keine neuen Links mehr kommen) */
+  listen?: { url: (seite: number) => string; maxSeiten: number };
+  /** Land der Veranstaltungen (Standard Österreich) */
+  land?: "AT" | "SI" | "IT";
+  /** Sprache der Texte, wenn nicht Deutsch (slovenia.info schreibt auch auf der deutschen Seite oft Englisch) */
+  sprache?: string;
   /** Aus einem Sitemap-Verzeichnis nur diese Unter-Sitemaps lesen (deren Adresse ändert sich manchmal) */
   unterSitemap?: RegExp;
   /** Nur diese Adressen aus der Sitemap nehmen */
@@ -58,7 +64,9 @@ interface LdEvent {
   subEvent?: LdEvent[] | LdEvent;
 }
 
-const istEventTyp = (t: unknown) => /Event|Festival/.test(Array.isArray(t) ? t.join(" ") : String(t ?? ""));
+const LAND_NAME = { AT: "Österreich", SI: "Slowenien", IT: "Italien" } as const;
+
+const istEventTyp =(t: unknown) => /Event|Festival/.test(Array.isArray(t) ? t.join(" ") : String(t ?? ""));
 
 /** Alle Event-Objekte aus den JSON-LD-Blöcken (auch in Listen und @graph) */
 function ldEvents(html: string): LdEvent[] {
@@ -102,9 +110,9 @@ export function tourismusQuelle(s: TourismusSeite): Quelle {
   return {
     id: s.id,
     name: s.name,
-    url: s.sitemaps[0],
+    url: s.sitemaps[0] ?? s.listen?.url(1) ?? "",
     art: "jsonld",
-    land: "AT",
+    land: s.land ?? "AT",
     horizontTage: s.horizontTage,
     async holen(k) {
       const hinweise: string[] = [];
@@ -116,6 +124,23 @@ export function tourismusQuelle(s: TourismusSeite): Quelle {
         const teile = xml.includes("<sitemapindex") ? locs(xml).filter((u) => s.unterSitemap?.test(u)) : [];
         for (const x of teile.length ? await Promise.all(teile.map((u) => k.holeText(u))) : [xml])
           for (const u of locs(x)) if (s.urlMuster.test(u) && !s.ohne?.test(u)) urls.add(u);
+      }
+      if (s.listen) {
+        for (let seite = 1; seite <= s.listen.maxSeiten; seite++) {
+          const liste = s.listen.url(seite);
+          const html = await k.holeText(liste);
+          const vorher = urls.size;
+          for (const m of html.matchAll(/href="([^"#]+)"/g)) {
+            let u: string;
+            try {
+              u = new URL(m[1].replace(/&amp;/g, "&"), liste).href;
+            } catch {
+              continue;
+            }
+            if (s.urlMuster.test(u) && !s.ohne?.test(u)) urls.add(u);
+          }
+          if (urls.size === vorher) break; // Seite ohne neue Veranstaltungen → Ende der Liste
+        }
       }
       const alle = [...urls];
       const bekannt = await bekannteUeberspringen(s.id, alle, k.trocken ?? false);
@@ -159,6 +184,27 @@ export function tourismusQuelle(s: TourismusSeite): Quelle {
   };
 }
 
+const ENGLISCH: [RegExp, string][] = [
+  [/christmas|advent|nativity|santa claus|new year market|festive december/i, "Advent Weihnachtsmarkt"],
+  [/carnival|shrovetide|kurent/i, "Fasching Brauchtum"],
+  [/exhibition|gallery|museum/i, "Ausstellung"],
+  [/theatre|theater|opera|ballet|play\b|comedy/i, "Theater"],
+  [/concert|recital/i, "Konzert"],
+  [/orchestra|philharmonic|symphon|choir|chamber music/i, "Orchester Klassik"],
+  [/\bjazz|blues/i, "Jazz"],
+  [/\bwine|culinar|food|gastro|tasting|cuisine|chestnut|truffle|cheese/i, "Kulinarik Wein"],
+  [/\bfair\b|market|flea/i, "Markt"],
+  [/marathon|\brun\b|race|cycling|\bcup\b|championship|ski jump|tournament|regatta/i, "Sport"],
+  [/children|kids|family|puppet/i, "Kinder Familie"],
+  [/folk|traditional|village feast|harvest|festival of/i, "Brauchtum Fest"],
+  [/vintage cars?|oldtimer|classic cars?|tractor/i, "Oldtimer"],
+];
+function englischeStichwoerter(t: string): string {
+  return ENGLISCH.filter(([re]) => re.test(t))
+    .map(([, de]) => de)
+    .join(" ");
+}
+
 /** Abgekürzte Ortsnamen ausschreiben, sonst findet die Ortssuche sie nicht („Kals a. Gr.“ → „Kals am Großglockner“) */
 function ortAusschreiben(ort: string): string {
   return ort
@@ -172,7 +218,12 @@ function ortAusschreiben(ort: string): string {
 function seiteAuswerten(html: string, url: string, s: TourismusSeite, events: RohEvent[]): string {
   const ld = ldEvents(html);
   if (!ld.length) return "kein Event";
-  const ev = ld[0];
+  // Manche Seiten haben das Event doppelt (slovenia.info) – das mit richtiger Adresse (Ort) nehmen
+  const mitOrt = (x: LdEvent) => {
+    const o = Array.isArray(x.location) ? x.location[0] : x.location;
+    return typeof o?.address === "object" && !!o.address?.addressLocality;
+  };
+  const ev = ld.find(mitOrt) ?? ld[0];
   const titel = text(ev.name);
   if (!titel) return "kein Titel";
   if (/Cancelled|Postponed/i.test(ev.eventStatus ?? "") || /^abgesagt\b/i.test(titel)) return "abgesagt";
@@ -215,14 +266,16 @@ function seiteAuswerten(html: string, url: string, s: TourismusSeite, events: Ro
   const geo = ev.geo ?? o.geo;
   const lat = Number(geo?.latitude);
   const lng = Number(geo?.longitude);
-  const mitPunkt = Number.isFinite(lat) && Number.isFinite(lng) && lat > 46.3 && lat < 49.1 && lng > 9.5 && lng < 17.2;
+  // Grobes Rechteck um das Sammelgebiet (Österreich, Slowenien, Norditalien) – Ausreißer wie 0/0 fallen weg
+  const mitPunkt = Number.isFinite(lat) && Number.isFinite(lng) && lat > 45.3 && lat < 49.1 && lng > 9.5 && lng < 17.2;
   const ortText = ortAusschreiben(text(adr.addressLocality) || (!adr.postalCode && strasse && !/\d/.test(strasse) ? strasse : ""));
   // Ohne Ort, Postleitzahl und Koordinaten lässt sich nichts finden (sonst landet es in der Mitte des Bundeslands)
   if (!ortText && !adr.postalCode && !mitPunkt && !s.standardOrt) return "ohne Ort";
   const ort = ortText || s.standardOrt || venue;
   const beschreibung = text(ev.description).slice(0, 300) || undefined;
   const t = `${titel} ${beschreibung ?? ""}`;
-  const kat = new Set<KategorieId>(kategorienAusText(t));
+  // Englische Texte (slovenia.info): ein paar Schlüsselwörter auf Deutsch dazuschreiben, damit die Themen-Erkennung greift
+  const kat = new Set<KategorieId>(kategorienAusText(s.sprache === "en" ? `${t} ${englischeStichwoerter(t)}` : t));
   if (kat.size > 1) kat.delete("sonstiges");
   if (!kat.size) kat.add("sonstiges");
   const bildRoh = Array.isArray(ev.image) ? ev.image[0] : ev.image;
@@ -240,11 +293,13 @@ function seiteAuswerten(html: string, url: string, s: TourismusSeite, events: Ro
       ende: tm.ende,
       ganztaegig: tm.ganz,
       ortName: venue && ort && venue !== ort ? `${venue}, ${ort}` : venue || ort || s.region,
-      adresse: [strasse !== ort ? strasse : "", `${adr.postalCode ?? ""} ${ort}`.trim(), "Österreich"].filter(Boolean).join(", "),
-      land: "AT",
+      adresse: [strasse !== ort ? strasse : "", `${adr.postalCode ?? ""} ${ort}`.trim(), LAND_NAME[s.land ?? "AT"]].filter(Boolean).join(", "),
+      land: s.land ?? "AT",
       region: s.region,
       ...(mitPunkt ? { lat, lng } : {}),
-      erlaubteRegionen: [s.region],
+      // Bundesländer kennt die Ortssuche nur in Österreich – sonst nur das Land prüfen (übernimmt speichern.ts)
+      ...((s.land ?? "AT") === "AT" ? { erlaubteRegionen: [s.region] } : {}),
+      ...(s.sprache ? { originalsprache: s.sprache } : {}),
       kategorien: [...kat],
       bildUrl: bild && /^https?:\/\//.test(bild) ? bild : undefined,
       freiluft: freiluftAusText(t),
@@ -310,5 +365,19 @@ export const TOURISMUS_SEITEN: TourismusSeite[] = [
     region: "Oberösterreich",
     standardOrt: "",
     horizontTage: 120,
+  },
+  {
+    // Offizielle Tourismusseite Sloweniens: ~100 ausgewählte Veranstaltungen im ganzen Land, JSON-LD mit Koordinaten.
+    // Die Sitemap (.xml.gz) liefert 502 → Übersicht durchblättern (?page=1 … ~6).
+    id: "slovenia-info",
+    name: "Slowenien – Veranstaltungen (slovenia.info)",
+    sitemaps: [],
+    listen: { url: (n) => `https://www.slovenia.info/de/aktivitaten/veranstaltungen?page=${n}`, maxSeiten: 15 },
+    urlMuster: /^https:\/\/www\.slovenia\.info\/de\/aktivitaten\/veranstaltungen\/\d+-[^/?#]+$/,
+    land: "SI",
+    sprache: "en",
+    region: "Slowenien",
+    standardOrt: "",
+    horizontTage: 60,
   },
 ];

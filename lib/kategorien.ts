@@ -51,7 +51,7 @@ const SCHLAGER =
 const POP_ROCK =
   /\brock|\bpop\b(?!-?up|[- ]?art)|popmusik|austropop|\bmetal|\bpunk|\bindie\b|grunge|coverband|cover-band|tribute|liveband|live-band|rock'?n'?roll|rockabilly|singer-?songwriter|liedermacher|unplugged|\bhip-?hop|\brap\b|\breggae|\bska\b/;
 const ELEKTRO =
-  /\bdj\b|\bdjs\b|\bdj-|deejay|disco|clubbing|clubnacht|club night|techno|\bhouse\b(?! of)|\bedm\b|\brave\b|electro|elektronisch|electronic|trance|drum ?(?:&|and|n|'n'?) ?bass|\bdnb\b|hardstyle|hard dance|psytrance/;
+  /\bdj\b|\bdjs\b|\bdj-|deejay|disco(?!ver)|clubbing|clubnacht|club night|techno|\bhouse\b(?! of)|\bedm\b|\brave\b|electro|elektronisch|electronic|trance|drum ?(?:&|and|n|'n'?) ?bass|\bdnb\b|hardstyle|hard dance|psytrance/;
 const PARTY = /party\b|partys\b|partynacht|afterparty|after-party|apr[eè]s-?ski|\bü ?\d\d\b/;
 const KLASSIK =
   /klassik|klassisch|orchester|kammermusik|symphon|sinfon|philharmon|streichquartett|streichtrio|quartett|\boper\b|operette|opernabend|operngala|klavierabend|klavier|orgel|kantate|requiem|oratorium|messias|liederabend|chor(?!izo|eo)|chöre|kirchenkonzert|cembalo|violin|cello|mozart|beethoven|haydn|schubert|brahms|vivaldi|händel/;
