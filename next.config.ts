@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Versionskennung (bei Vercel der Git-Stand) – die App vergleicht sie mit dem Server und meldet neue Versionen
+  env: { APP_VERSION: process.env.VERCEL_GIT_COMMIT_SHA ?? "entwicklung" },
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

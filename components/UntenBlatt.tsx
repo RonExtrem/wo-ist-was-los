@@ -7,6 +7,7 @@ import { useEffect, useRef, useSyncExternalStore, type ReactNode, type Ref } fro
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
 import { X } from "lucide-react";
+import { useZurueckSchliesst } from "@/lib/client/zurueck-taste";
 
 const nichts = () => () => {};
 /** true erst im Browser (beim Server-Rendern gibt es kein document.body) */
@@ -37,6 +38,9 @@ export function UntenBlatt({
   useEffect(() => {
     zu.current = schliessen;
   });
+
+  // Zurück-Knopf am Handy schließt das Fenster
+  useZurueckSchliesst(offen, () => zu.current());
 
   // Seite dahinter festhalten + Escape schließt
   useEffect(() => {

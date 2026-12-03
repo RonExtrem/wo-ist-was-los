@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
-import { ArrowLeft, BellOff, BellRing, CalendarPlus, ExternalLink, Route, Share2, Check, Clock } from "lucide-react";
+import { ArrowLeft, BellOff, BellRing, CalendarPlus, ExternalLink, Route, Share2, Check, Clock, MapPinned } from "lucide-react";
+import Link from "next/link";
 import { pushEinschalten, pushMoeglich, pushStatus } from "@/lib/client/push";
 import type { EventDetail } from "@/lib/event-typ";
 import { useApp } from "@/lib/client/app-zustand";
@@ -212,6 +213,16 @@ export function DetailAktionen({ event: e }: { event: EventDetail }) {
             <ErinnerungsZeitWahl gewaehlt={entwurf} aendern={setEntwurf} />
           </UntenBlatt>
         </div>
+      )}
+
+      {/* In der Karte der App zeigen, wo das ist (Michi: „auch wenn man den Ortsnamen nicht kennt“) */}
+      {e.lat != null && e.lng != null && (
+        <Link
+          href={`/karte?zeige=${encodeURIComponent(e.id)}`}
+          className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-see-zart text-lg font-semibold text-see ring-1 ring-see/30"
+        >
+          <MapPinned aria-hidden className="h-6 w-6" /> Auf der Karte zeigen
+        </Link>
       )}
 
       <div className="flex gap-3">

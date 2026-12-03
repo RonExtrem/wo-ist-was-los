@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "motion/react";
 import { House, LocateFixed, MapPin, Search, X, LoaderCircle } from "lucide-react";
 import { useApp } from "@/lib/client/app-zustand";
+import { useZurueckSchliesst } from "@/lib/client/zurueck-taste";
 
 interface OrtTreffer {
   name: string;
@@ -137,6 +138,8 @@ export function OrtSuche({
     setTreffer([]);
     schliessen();
   };
+  // Zurück-Knopf am Handy schließt die Ortssuche
+  useZurueckSchliesst(offen, zu);
   const genug = text.trim().length >= 2;
   const sichtbar = genug ? treffer : [];
 

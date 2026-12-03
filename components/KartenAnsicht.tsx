@@ -35,7 +35,7 @@ const SATELLIT_KACHELN = "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_
 const SATELLIT_HINWEIS =
   '<a href="https://s2maps.eu" target="_blank" rel="noopener">Sentinel-2 cloudless – s2maps.eu</a> von EOX IT Services GmbH (enthält veränderte Copernicus-Sentinel-Daten 2024)';
 const SEE = "#0B6E78";
-const UNSERE_EBENEN = new Set(["satellit", "ausserhalb", "grenze-schein", "grenze", "umkreis-flaeche", "umkreis-rand", "daheim", "gruppen", "gruppen-zahl", "punkte"]);
+const UNSERE_EBENEN = new Set(["satellit", "ausserhalb", "grenze-schein", "grenze", "umkreis-flaeche", "umkreis-rand", "daheim", "gruppen", "gruppen-zahl", "punkte", "fokus"]);
 
 /** Kreis (als Vieleck) um einen Punkt – für den Umkreis. */
 function kreis(lat: number, lng: number, km: number): GeoJSON.Feature<GeoJSON.Polygon> {
@@ -74,6 +74,7 @@ export function KartenAnsicht({
   satellit = false,
   bevorzugt = [],
   onKartenTipp,
+  fokus = null,
 }: {
   events: EventKurz[];
   mitte: { lat: number; lng: number; name: string };
@@ -84,6 +85,8 @@ export function KartenAnsicht({
   bevorzugt?: string[];
   /** Gesetzt = „Punkt wählen“-Modus: der nächste Tipp auf die Karte liefert die Stelle */
   onKartenTipp?: ((lat: number, lng: number) => void) | null;
+  /** „Auf der Karte zeigen“: hier hinfliegen und die Stelle mit einem Ring markieren */
+  fokus?: { lat: number; lng: number } | null;
 }) {
   const behaelter = useRef<HTMLDivElement>(null);
   const karte = useRef<KartenMap | null>(null);
@@ -91,6 +94,11 @@ export function KartenAnsicht({
   const [fehler, setFehler] = useState(false);
   const auswahlRef = useRef(onAuswahl);
   const tippRef = useRef(onKartenTipp);
+  // Gezeigte Veranstaltung hat Vorrang vor „auf den Umkreis zoomen“
+  const fokusRef = useRef(fokus);
+  useEffect(() => {
+    fokusRef.current = fokus;
+  }, [fokus]);
   useEffect(() => {
     auswahlRef.current = onAuswahl;
     tippRef.current = onKartenTipp;
@@ -243,6 +251,20 @@ export function KartenAnsicht({
             },
           });
 
+          // „Auf der Karte zeigen“: oranger Ring um die gezeigte Veranstaltung
+          m.addSource("fokus", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+          m.addLayer({
+            id: "fokus",
+            type: "circle",
+            source: "fokus",
+            paint: {
+              "circle-color": "rgba(0,0,0,0)",
+              "circle-radius": 19,
+              "circle-stroke-color": "#e46f2e",
+              "circle-stroke-width": 4.5,
+            },
+          });
+
           // „Punkt wählen“: irgendwo auf die Karte tippen
           m.on("click", (ev) => {
             if (tippRef.current) tippRef.current(ev.lngLat.lat, ev.lngLat.lng);
@@ -304,6 +326,24 @@ export function KartenAnsicht({
     (m.getSource("events") as GeoJSONSource).setData(alsGeoJson(events, bevorzugt));
   }, [geladen, events, bevorzugt]);
 
+  // Gezeigte Veranstaltung: Ring setzen und hinfliegen (Platz unten für die Liste lassen)
+  useEffect(() => {
+    const m = karte.current;
+    if (!geladen || !m || !m.getSource("fokus")) return;
+    (m.getSource("fokus") as GeoJSONSource).setData(
+      fokus
+        ? { type: "Feature", properties: {}, geometry: { type: "Point", coordinates: [fokus.lng, fokus.lat] } }
+        : { type: "FeatureCollection", features: [] }
+    );
+    if (fokus)
+      m.flyTo({
+        center: [fokus.lng, fokus.lat],
+        zoom: 14,
+        padding: { top: 280, bottom: Math.round(window.innerHeight * 0.3), left: 20, right: 20 },
+        duration: 900,
+      });
+  }, [geladen, fokus]);
+
   // Satellit ein/aus: Bild zeigen, Flächen der normalen Karte (Wald, Wiesen, Häuser …) ausblenden
   useEffect(() => {
     const m = karte.current;
@@ -334,7 +374,8 @@ export function KartenAnsicht({
       properties: {},
       geometry: { type: "Point", coordinates: [mitte.lng, mitte.lat] },
     });
-    const abstand = { padding: { top: 170, bottom: 40, left: 20, right: 20 }, duration: 800 };
+    if (fokusRef.current) return;
+    const abstand = { padding: { top: 215, bottom: 40, left: 20, right: 20 }, duration: 800 };
     if (umkreisKm == null) {
       // „Überall“: ganz Österreich mit den Grenzgebieten
       m.fitBounds(SUCHGEBIET_RAHMEN, abstand);

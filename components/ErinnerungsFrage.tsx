@@ -2,27 +2,32 @@
 
 import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { BellRing, ChevronDown, Heart } from "lucide-react";
+import { BellRing, ChevronDown, Heart, HeartOff, X } from "lucide-react";
 import { useApp } from "@/lib/client/app-zustand";
 import { pushEinschalten, pushMoeglich, pushStatus } from "@/lib/client/push";
 import { STANDARD_TAGE, tageText } from "@/lib/erinnerung-zeiten";
 import { ErinnerungsZeitWahl } from "@/components/ErinnerungsZeitWahl";
+import { useZurueckSchliesst } from "@/lib/client/zurueck-taste";
 
 /** Nach dem Herz: „Soll ich dich erinnern?“ – Ja / Nein, nur merken. Eigener Dialog, kein Browser-Popup. */
 export function ErinnerungsFrage() {
-  const { frageFuer, schliesseFrage, setzeErinnerung, setzeEinstellungen, zeigeHinweis, api } = useApp();
+  const { frageFuer, schliesseFrage, setzeErinnerung, setzeEinstellungen, zeigeHinweis, api, merken, favoriten } = useApp();
   const [nichtMehrFragen, setNichtMehrFragen] = useState(false);
   const [laeuft, setLaeuft] = useState(false);
   const [blockiert, setBlockiert] = useState(false);
   // Wann erinnern? Standard: Vortag + am Tag – auf Wunsch eigene Zeitpunkte (Michi: „1 Woche vorher, 3 Tage vorher …“)
   const [tage, setTage] = useState<number[]>(STANDARD_TAGE);
   const [zeitenOffen, setZeitenOffen] = useState(false);
+  // X, Tipp daneben oder Zurück-Knopf: erst nachfragen, ob das Merken widerrufen werden soll (Michi: „bewusst verlassen“)
+  const [widerrufen, setWiderrufen] = useState(false);
+  useZurueckSchliesst(!!frageFuer, () => setWiderrufen(true));
 
   const fertig = () => {
     setNichtMehrFragen(false);
     setBlockiert(false);
     setTage(STANDARD_TAGE);
     setZeitenOffen(false);
+    setWiderrufen(false);
     schliesseFrage();
   };
 
@@ -63,6 +68,12 @@ export function ErinnerungsFrage() {
     fertig();
   };
 
+  // „Ja, nicht merken“: Herz wieder weg (versehentlich angetippt)
+  const nichtMerken = () => {
+    if (frageFuer && favoriten.has(frageFuer)) merken(frageFuer);
+    fertig();
+  };
+
   return (
     <AnimatePresence>
       {frageFuer && (
@@ -72,7 +83,7 @@ export function ErinnerungsFrage() {
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           className="fixed inset-0 z-50 flex items-end bg-black/40"
-          onClick={nein}
+          onClick={() => setWiderrufen(true)}
         >
           <motion.div
             role="dialog"
@@ -84,9 +95,50 @@ export function ErinnerungsFrage() {
             onClick={(e) => e.stopPropagation()}
             className="mx-auto max-h-[92dvh] w-full max-w-xl overflow-y-auto overscroll-contain rounded-t-[2rem] bg-flaeche px-6 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] pt-6 shadow-karte"
           >
-            <span className="flex h-14 w-14 items-center justify-center rounded-full bg-abendsonne-zart text-abendsonne">
-              <Heart className="h-7 w-7" fill="currentColor" />
-            </span>
+            {widerrufen ? (
+              // ── Nachfrage beim Verlassen ──
+              <>
+                <span className="flex h-14 w-14 items-center justify-center rounded-full bg-flaeche-2 text-abendsonne">
+                  <HeartOff className="h-7 w-7" />
+                </span>
+                <h2 id="erinnerungs-frage-titel" className="font-titel mt-3 text-2xl">
+                  Merken widerrufen?
+                </h2>
+                <p className="mt-2 text-gedaempft">
+                  Vielleicht hast du das Herz nur aus Versehen angetippt. Soll die Veranstaltung wieder aus „Meine“ verschwinden?
+                </p>
+                <div className="mt-5 flex flex-col gap-3">
+                  <button
+                    type="button"
+                    onClick={nichtMerken}
+                    className="flex min-h-16 items-center justify-center gap-3 rounded-2xl bg-abendsonne text-lg font-bold text-white shadow-karte"
+                  >
+                    <HeartOff className="h-6 w-6" /> Ja, nicht merken
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setWiderrufen(false)}
+                    className="flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-flaeche-2 text-lg font-semibold ring-1 ring-linie"
+                  >
+                    <Heart className="h-5 w-5 text-abendsonne" fill="currentColor" /> Nein, gemerkt lassen
+                  </button>
+                </div>
+              </>
+            ) : (
+            <>
+            <div className="flex items-start justify-between gap-3">
+              <span className="flex h-14 w-14 items-center justify-center rounded-full bg-abendsonne-zart text-abendsonne">
+                <Heart className="h-7 w-7" fill="currentColor" />
+              </span>
+              <button
+                type="button"
+                onClick={() => setWiderrufen(true)}
+                aria-label="Schließen"
+                className="-mr-2 -mt-2 flex h-12 w-12 items-center justify-center rounded-full bg-flaeche-2"
+              >
+                <X className="h-6 w-6" />
+              </button>
+            </div>
             <h2 id="erinnerungs-frage-titel" className="font-titel mt-3 text-2xl">
               Gemerkt! Soll ich dich erinnern?
             </h2>
@@ -147,6 +199,8 @@ export function ErinnerungsFrage() {
                 Nicht mehr fragen – immer so machen
               </label>
             </div>
+            </>
+            )}
           </motion.div>
         </motion.div>
       )}

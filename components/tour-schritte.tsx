@@ -110,8 +110,8 @@ export const TOUR: TourSchritt[] = [
   {
     seite: "/karte",
     ziel: '[data-tour="karte-filter"]',
-    titel: "Oben wählst du aus",
-    text: "Zeitraum, Ort, Umkreis und welche Arten auf der Karte erscheinen.",
+    titel: "Deine Suche – wie bei „Suchen“",
+    text: "Ort, Umkreis, Zeitraum und Themen. Es ist dieselbe Suche wie unter „Suchen“: Was du dort einstellst, gilt auch hier.",
   },
   {
     seite: "/karte",

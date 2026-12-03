@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { ladeEvents } from "@/lib/events-server";
+import { ladeEvents, ladeEventsNachIds } from "@/lib/events-server";
 
 function zahl(v: string | null, standard: number | null): number | null {
   if (v == null || v === "") return standard;
@@ -15,6 +15,16 @@ function liste(v: string | null): string[] | undefined {
 // GET /api/events?lat=..&lng=..&radius=50&von=ISO&bis=ISO&kat=a,b&land=AT,SI&gratis=1&q=text
 export async function GET(req: NextRequest) {
   const p = req.nextUrl.searchParams;
+  // Einzelne Veranstaltungen nach ID (z. B. „Auf der Karte zeigen“)
+  const ids = liste(p.get("ids"))?.slice(0, 20);
+  if (ids) {
+    try {
+      return Response.json({ events: await ladeEventsNachIds(ids) }, { headers: { "Cache-Control": "private, max-age=120" } });
+    } catch (err) {
+      console.error(err);
+      return Response.json({ fehler: "Datenbank nicht erreichbar" }, { status: 503 });
+    }
+  }
   const lat = zahl(p.get("lat"), null);
   const lng = zahl(p.get("lng"), null);
   if (lat == null || lng == null || Math.abs(lat) > 90 || Math.abs(lng) > 180) {

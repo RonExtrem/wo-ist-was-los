@@ -2,112 +2,23 @@
 
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { UntenBlatt } from "@/components/UntenBlatt";
-import {
-  LoaderCircle,
-  X,
-  Satellite,
-  Map as KartenSymbol,
-  MapPin,
-  ChevronDown,
-  CircleDot,
-  SlidersHorizontal,
-  House,
-  LocateFixed,
-  Pointer,
-  Check,
-  ZoomIn,
-  List,
-} from "lucide-react";
+import { LoaderCircle, X, Satellite, Map as KartenSymbol, Pointer, ZoomIn, List, Search, Tag, Sparkles } from "lucide-react";
 import { useApp } from "@/lib/client/app-zustand";
 import { useEvents } from "@/lib/client/use-events";
 import { useStunde } from "@/lib/client/use-stunde";
+import { useSuche } from "@/lib/client/suche";
 import { KartenAnsicht } from "@/components/KartenAnsicht";
 import { EventKarte } from "@/components/EventKarte";
-import { OrtSuche } from "@/components/StartpunktWahl";
+import { SuchFenster, SuchKarte, useSuchFensterZustand, type AbschnittId } from "@/components/SuchFenster";
 import { zeitfenster } from "@/lib/datum";
-import { KATEGORIEN, istMusik } from "@/lib/kategorien";
-import { ThemenWahl } from "@/components/ThemenWahl";
+import type { EventKurz } from "@/lib/event-typ";
 import { imSuchgebiet } from "@/lib/suchgebiet";
 import { termineZusammenfassenInReihenfolge } from "@/lib/client/termine-gruppieren";
 
 const SATELLIT_SCHLUESSEL = "wiwl-karte-satellit";
 const TIPP_SCHLUESSEL = "wiwl-karte-zahlen-tipp";
-
-const ZEITEN = [
-  { id: "heute-morgen", text: "Heute & morgen" },
-  { id: "wochenende", text: "Wochen­ende" }, // weiches Trennzeichen: bricht in der schmalen Spalte um
-  { id: "monat", text: "30 Tage" },
-  { id: "drei-monate", text: "3 Monate" },
-] as const;
-type ZeitId = (typeof ZEITEN)[number]["id"];
-type Umkreis = number | "alle";
-const UMKREISE: { wert: Umkreis; text: string }[] = [
-  { wert: 10, text: "10 km" },
-  { wert: 25, text: "25 km" },
-  { wert: 50, text: "50 km" },
-  { wert: 100, text: "100 km" },
-  { wert: 150, text: "150 km" },
-  { wert: 300, text: "300 km" },
-  { wert: "alle", text: "Überall" },
-];
-type Blatt = "ort" | "umkreis" | "kategorien" | null;
-
-function Chip({
-  an,
-  onClick,
-  children,
-}: {
-  an: boolean;
-  onClick: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={an}
-      onClick={onClick}
-      className={`flex min-h-11 items-center justify-center rounded-2xl px-1.5 py-1 text-center text-[0.9rem] font-semibold leading-tight shadow-md transition-colors ${
-        an
-          ? "bg-see text-white"
-          : "bg-flaeche/95 text-foreground ring-1 ring-linie backdrop-blur"
-      }`}
-    >
-      {children}
-    </button>
-  );
-}
-
-/** Knopf mit Pfeil nach unten – öffnet eine Auswahl von unten. */
-function AuswahlKnopf({
-  onClick,
-  children,
-  aktiv = false,
-  className = "",
-}: {
-  onClick: () => void;
-  children: React.ReactNode;
-  aktiv?: boolean;
-  className?: string;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`flex min-h-12 min-w-0 items-center gap-1.5 rounded-full px-3.5 text-[0.95rem] font-semibold shadow-md transition-colors ${
-        aktiv
-          ? "bg-abendsonne text-white"
-          : "bg-flaeche/95 text-foreground ring-1 ring-linie backdrop-blur"
-      } ${className}`}
-    >
-      {children}
-      <ChevronDown className="h-4 w-4 shrink-0 opacity-70" />
-    </button>
-  );
-}
-
-const zeile =
-  "flex min-h-14 w-full items-center gap-3 rounded-2xl px-3 text-left text-lg font-semibold hover:bg-flaeche-2";
+/** So viele Punkte lädt die Karte höchstens */
+const MAX_KARTE = 2500;
 
 // useSearchParams braucht eine Suspense-Grenze
 export default function KartenSeite() {
@@ -120,17 +31,18 @@ export default function KartenSeite() {
 
 function KartenInhalt() {
   const { bereit, startpunkt, setzeStartpunkt, einstellungen } = useApp();
-  const [zeit, setZeit] = useState<ZeitId>("monat");
-  const [umkreisWahl, setUmkreis] = useState<Umkreis | null>(null);
-  const umkreis: Umkreis = umkreisWahl ?? einstellungen.umkreisKm;
+  // Dieselbe Suche wie unter „Suchen“ (Filter in der Adresse, beim Wechsel gemerkt)
+  const s = useSuche();
+  const f = useSuchFensterZustand(s);
+  // Ein ganzes Land/Bundesland gewählt → kein Kreis, das Gebiet zählt
+  const umkreisKm: number | null = s.radius === "alle" ? null : Number(s.radius) || 50;
   const [auswahl, setAuswahl] = useState<string[]>([]);
   // „alle“ = über den Knopf „N Veranstaltungen“ geöffnet (nächste zuerst), sonst ein Kreis/Punkt (nach Datum)
   const [alleListe, setAlleListe] = useState(false);
-  const [kategorien, setKategorien] = useState<string[]>([]);
-  const [blatt, setBlatt] = useState<Blatt>(null);
   const [punktWaehlen, setPunktWaehlen] = useState(false);
-  const [ortet, setOrtet] = useState(false);
   const [hinweis, setHinweis] = useState<string | null>(null);
+  // „Auf der Karte zeigen“ (von einer Veranstaltung aus): diese wird markiert und unten gezeigt
+  const [fokus, setFokus] = useState<EventKurz | null>(null);
   // Gemerkte Kartenart (der Knopf wird erst nach dem Laden gezeigt – kein Unterschied zum Server-Bild)
   const [satellit, setSatellit] = useState(() => {
     try {
@@ -172,39 +84,30 @@ function KartenInhalt() {
   const stunde = useStunde(); // Zeitraum neu rechnen, wenn die App über Nacht offen blieb
   const abfrage = useMemo(() => {
     if (!bereit || !stunde) return null;
-    const { von, bis } = zeitfenster(zeit);
+    const { von, bis } = zeitfenster(s.zeit);
     return {
       lat: startpunkt.lat,
       lng: startpunkt.lng,
-      radius: umkreis,
+      radius: umkreisKm ?? ("alle" as const),
       von,
       bis,
-      max: 2500,
+      kat: s.kat,
+      land: s.land,
+      region: s.region,
+      gratis: s.gratis,
+      q: s.q,
+      neu: s.neu,
+      max: MAX_KARTE,
     };
-  }, [bereit, stunde, startpunkt.lat, startpunkt.lng, umkreis, zeit]);
+  }, [bereit, stunde, startpunkt.lat, startpunkt.lng, umkreisKm, s.zeit, s.kat, s.land, s.region, s.gratis, s.q, s.neu]);
   const { events, laedt, fehler } = useEvents(abfrage);
 
-  const alle = useMemo(() => events ?? [], [events]);
-  // Immer alle Kategorien in fester Reihenfolge – mit Anzahl im gewählten Zeitraum/Umkreis (auch 0)
-  const vorhandene = useMemo(() => {
-    const zahl = new Map<string, number>();
-    for (const e of alle)
-      for (const k of new Set(e.kategorien))
-        zahl.set(k, (zahl.get(k) ?? 0) + 1);
-    return KATEGORIEN.map((k) => ({ ...k, anzahl: zahl.get(k.id) ?? 0 }));
-  }, [alle]);
-  const themenZahlen = useMemo(() => {
-    const z: Record<string, number> = Object.fromEntries(vorhandene.map((k) => [k.id, k.anzahl]));
-    z.musik = alle.filter((e) => e.kategorien.some(istMusik)).length;
-    return z;
-  }, [vorhandene, alle]);
-  const liste = useMemo(
-    () =>
-      kategorien.length
-        ? alle.filter((e) => e.kategorien.some((k) => kategorien.includes(k)))
-        : alle,
-    [alle, kategorien],
-  );
+  // Die Filter wirken schon auf dem Server – dazu die gezeigte Veranstaltung, auch wenn sie nicht in die Suche passt
+  const liste = useMemo(() => {
+    const l = events ?? [];
+    return fokus && fokus.lat != null && !l.some((e) => e.id === fokus.id) ? [...l, fokus] : l;
+  }, [events, fokus]);
+  const anzahl = events?.length ?? 0;
   const gewaehlt = useMemo(() => {
     const ids = new Set(auswahl);
     return liste
@@ -290,42 +193,49 @@ function KartenInhalt() {
     [setzeStartpunkt],
   );
 
-  const hier = () => {
-    setHinweis(null);
-    if (!("geolocation" in navigator)) {
-      setHinweis("Dieses Handy kann den Standort nicht bestimmen.");
-      return;
-    }
-    setOrtet(true);
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setOrtet(false);
-        setBlatt(null);
-        setzeStartpunkt({
-          art: "hier",
-          name: "Mein Standort",
-          lat: pos.coords.latitude,
-          lng: pos.coords.longitude,
-        });
-      },
-      () => {
-        setOrtet(false);
-        setHinweis(
-          "Standort nicht verfügbar. Bitte in den Handy-Einstellungen den Standort für diese App erlauben.",
-        );
-      },
-      { enableHighAccuracy: false, timeout: 12_000, maximumAge: 300_000 },
-    );
-  };
+  // „Auf der Karte zeigen“: /karte?zeige=<id> → Veranstaltung laden, markieren, unten zeigen
+  const zeigeId = useSearchParams().get("zeige");
+  useEffect(() => {
+    if (!zeigeId) return;
+    let ab = false;
+    fetch(`/api/events?ids=${encodeURIComponent(zeigeId)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { events?: EventKurz[] } | null) => {
+        if (ab) return;
+        // „zeige“ aus der Adresse nehmen – Zurück führt dann wieder zur Veranstaltung
+        const p = new URLSearchParams(window.location.search);
+        p.delete("zeige");
+        window.history.replaceState({}, "", `${window.location.pathname}${p.size ? `?${p}` : ""}`);
+        const e = d?.events?.[0];
+        if (!e || e.lat == null || e.lng == null) return;
+        setFokus(e);
+        waehle([e.id]);
+      })
+      .catch(() => {});
+    return () => {
+      ab = true;
+    };
+  }, [zeigeId, waehle]);
 
-  const umkreisText =
-    UMKREISE.find((u) => u.wert === umkreis)?.text ?? `${umkreis} km`;
-  const kategorieText =
-    kategorien.length === 0
-      ? "Alle Arten"
-      : kategorien.length === 1
-        ? (KATEGORIEN.find((k) => k.id === kategorien[0])?.name ?? "1 Art")
-        : `${kategorien.length} Arten`;
+  // Suche öffnen: eine offene Liste vorher schließen (sonst liegen zwei Verlaufs-Schritte übereinander)
+  const sucheOeffnen = (a: AbschnittId | null) => {
+    setFokus(null);
+    setPunktWaehlen(false);
+    if (selbstGeoeffnet.current && new URLSearchParams(window.location.search).has("liste")) {
+      window.addEventListener("popstate", () => setTimeout(() => f.oeffnen(a), 0), { once: true });
+      listeSchliessen();
+    } else {
+      listeSchliessen();
+      f.oeffnen(a);
+    }
+  };
+  const fussText = !events
+    ? "Wird geladen …"
+    : laedt
+      ? "Wird gezählt …"
+      : anzahl === 0
+        ? "Nichts gefunden – trotzdem schließen"
+        : `${anzahl >= MAX_KARTE ? `Über ${MAX_KARTE}` : anzahl} ${anzahl === 1 ? "Veranstaltung" : "Veranstaltungen"} auf der Karte zeigen`;
 
   return (
     <>
@@ -337,15 +247,16 @@ function KartenInhalt() {
           <KartenAnsicht
             events={liste}
             mitte={mitte}
-            umkreisKm={umkreis === "alle" ? null : umkreis}
+            umkreisKm={umkreisKm}
             onAuswahl={waehle}
             satellit={satellit}
-            bevorzugt={kategorien}
+            bevorzugt={s.kat}
             onKartenTipp={punktWaehlen ? kartenTipp : null}
+            fokus={fokus && fokus.lat != null && fokus.lng != null ? { lat: fokus.lat, lng: fokus.lng } : null}
           />
         )}
 
-        {/* Filter oben über der Karte */}
+        {/* Oben über der Karte: dieselbe „Deine Suche“ wie unter „Suchen“ */}
         <div data-tour="karte-filter" className="pointer-events-none absolute inset-x-0 top-0 pt-[calc(env(safe-area-inset-top)+0.75rem)]">
           {punktWaehlen ? (
             <div className="pointer-events-auto mx-4 flex items-center gap-3 rounded-3xl bg-abendsonne p-3 pl-4 text-white shadow-lg">
@@ -366,57 +277,52 @@ function KartenInhalt() {
             </div>
           ) : (
             <>
-              <div className="pointer-events-auto grid grid-cols-4 gap-1.5 px-4">
-                {ZEITEN.map((z) => (
-                  <Chip
-                    key={z.id}
-                    an={zeit === z.id}
-                    onClick={() => {
-                      setZeit(z.id);
-                      listeSchliessen();
-                    }}
-                  >
-                    {z.text}
-                  </Chip>
-                ))}
+              <div className="pointer-events-auto px-4">
+                <SuchKarte suche={s} oeffnen={() => sucheOeffnen(null)} schwebend />
               </div>
-              <div className="pointer-events-auto mt-2 flex gap-2 px-4">
-                <AuswahlKnopf
-                  onClick={() => setBlatt("ort")}
-                  className="flex-1"
-                >
-                  <MapPin className="h-5 w-5 shrink-0 text-see" />
-                  <span className="truncate">{startpunkt.name}</span>
-                </AuswahlKnopf>
-                <AuswahlKnopf
-                  onClick={() => setBlatt("umkreis")}
-                  className="shrink-0"
-                >
-                  <CircleDot className="h-5 w-5 shrink-0 text-see" />
-                  {umkreisText}
-                </AuswahlKnopf>
-              </div>
-              <div className="pointer-events-auto mt-2 flex gap-2 px-4">
-                <AuswahlKnopf
-                  onClick={() => setBlatt("kategorien")}
-                  aktiv={kategorien.length > 0}
-                  className="max-w-full"
-                >
-                  <SlidersHorizontal
-                    className={`h-5 w-5 shrink-0 ${kategorien.length ? "" : "text-see"}`}
-                  />
-                  <span className="truncate">{kategorieText}</span>
-                </AuswahlKnopf>
-              </div>
-              {!fehler && !laedt && events && liste.length > 0 ? (
-                // Antippen zeigt alle Veranstaltungen im Umkreis als Liste (Michis Wunsch: statt einzeln die Kreise anzutippen)
+              {/* Was die Karte „Deine Suche“ nicht zeigt: Suchtext, Nur gratis, Nur neue – zum schnellen Wegnehmen */}
+              {(s.q || s.gratis || s.neu > 0) && (
+                <div className="pointer-events-auto mt-2 flex flex-wrap gap-2 px-4">
+                  {s.q && (
+                    <button
+                      type="button"
+                      onClick={() => s.setze({ q: null })}
+                      className="flex min-h-11 max-w-full items-center gap-1.5 rounded-full bg-flaeche/95 px-3.5 text-[0.95rem] font-semibold shadow-md ring-1 ring-linie backdrop-blur"
+                    >
+                      <Search aria-hidden className="h-4 w-4 shrink-0 text-see" />
+                      <span className="truncate">„{s.q}“</span>
+                      <X className="h-4 w-4 shrink-0" aria-label="Suchtext entfernen" />
+                    </button>
+                  )}
+                  {s.gratis && (
+                    <button
+                      type="button"
+                      onClick={() => s.setze({ gratis: null })}
+                      className="flex min-h-11 items-center gap-1.5 rounded-full bg-flaeche/95 px-3.5 text-[0.95rem] font-semibold shadow-md ring-1 ring-linie backdrop-blur"
+                    >
+                      <Tag aria-hidden className="h-4 w-4 text-see" /> Nur gratis <X className="h-4 w-4" aria-label="Filter entfernen" />
+                    </button>
+                  )}
+                  {s.neu > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => s.setze({ neu: null })}
+                      className="flex min-h-11 items-center gap-1.5 rounded-full bg-flaeche/95 px-3.5 text-[0.95rem] font-semibold shadow-md ring-1 ring-linie backdrop-blur"
+                    >
+                      <Sparkles aria-hidden className="h-4 w-4 text-abendsonne" /> Nur neue <X className="h-4 w-4" aria-label="Filter entfernen" />
+                    </button>
+                  )}
+                </div>
+              )}
+              {!fehler && !laedt && events && anzahl > 0 ? (
+                // Antippen zeigt alle Veranstaltungen als Liste (Michis Wunsch: statt einzeln die Kreise anzutippen)
                 <button
                   type="button"
-                  onClick={() => waehle(liste.map((e) => e.id), undefined, true)}
+                  onClick={() => waehle((events ?? []).map((e) => e.id), undefined, true)}
                   className="pointer-events-auto mx-4 mt-2 inline-flex min-h-11 items-center gap-2 rounded-full bg-flaeche/95 px-4 text-[0.95rem] font-semibold shadow-md ring-1 ring-linie backdrop-blur hover:bg-see-zart"
                 >
                   <List className="h-5 w-5 shrink-0 text-see" />
-                  {`${liste.length} ${kategorien.length ? "passende " : ""}${liste.length === 1 ? "Veranstaltung" : "Veranstaltungen"}`}
+                  {`${anzahl >= MAX_KARTE ? `Über ${MAX_KARTE}` : anzahl} ${anzahl === 1 ? "Veranstaltung" : "Veranstaltungen"}`}
                   <span className="rounded-full bg-see px-2.5 py-0.5 text-[0.85rem] text-white">Liste</span>
                 </button>
               ) : (
@@ -430,11 +336,13 @@ function KartenInhalt() {
                       <LoaderCircle className="h-4 w-4 animate-spin" /> Wird geladen …
                     </>
                   ) : (
-                    "Keine Veranstaltungen – größerer Umkreis oder Zeitraum?"
+                    <button type="button" onClick={() => sucheOeffnen("weit")} className="pointer-events-auto">
+                      Keine Veranstaltungen – größerer Umkreis oder Zeitraum?
+                    </button>
                   )}
                 </p>
               )}
-              {bereit && !tippGesehen && events && liste.length > 0 && (
+              {bereit && !tippGesehen && !fokus && events && anzahl > 0 && (
                 <div className="pointer-events-auto mx-4 mt-2 flex max-w-sm items-start gap-2 rounded-2xl bg-flaeche/95 p-3 text-[0.95rem] shadow-md ring-1 ring-linie backdrop-blur">
                   <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-see/70 text-[0.8rem] font-bold text-white ring-2 ring-white">
                     12
@@ -482,6 +390,7 @@ function KartenInhalt() {
             onClick={() => {
               listeSchliessen();
               setHinweis(null);
+              setFokus(null);
               setPunktWaehlen((v) => !v);
             }}
             aria-pressed={punktWaehlen}
@@ -506,7 +415,9 @@ function KartenInhalt() {
                   {alleListe
                     ? `${gewaehlt.length} ${gewaehlt.length === 1 ? "Veranstaltung" : "Veranstaltungen"}`
                     : gewaehlt.length === 1
-                      ? "Hier ist was los"
+                      ? fokus?.id === gewaehlt[0].id
+                        ? "Hier ist es"
+                        : "Hier ist was los"
                       : `${gewaehlt.length} Veranstaltungen`}
                 </p>
                 <button
@@ -548,147 +459,25 @@ function KartenInhalt() {
         )}
       </main>
 
-      {/* Auswahlfenster außerhalb der Karte, damit sie über der unteren Leiste liegen */}
-      {/* Wo suchen? – Daheim, Standort, auf der Karte antippen oder Ort/PLZ eintippen */}
-      <OrtSuche
-        offen={blatt === "ort"}
-        titel="Wo suchen?"
-        autoFokus={false}
-        schliessen={() => {
-          setBlatt(null);
-          setHinweis(null);
-        }}
-        gewaehlt={(o) => {
-          setBlatt(null);
-          listeSchliessen();
-          setzeStartpunkt({
-            art: "anders",
-            name: o.name,
-            lat: o.lat,
-            lng: o.lng,
-          });
-        }}
-        oben={
-          <div className="mt-3 flex flex-col gap-1">
-            <button
-              type="button"
-              className={zeile}
-              onClick={() => {
-                setBlatt(null);
-                listeSchliessen();
-                setzeStartpunkt({
-                  art: "daheim",
-                  name: einstellungen.wohnortName,
-                  lat: einstellungen.lat,
-                  lng: einstellungen.lng,
-                });
-              }}
-            >
-              <House className="h-6 w-6 shrink-0 text-see" /> Daheim ·{" "}
-              {einstellungen.wohnortName}
-            </button>
-            <button type="button" className={zeile} onClick={hier}>
-              {ortet ? (
-                <LoaderCircle className="h-6 w-6 shrink-0 animate-spin text-see" />
-              ) : (
-                <LocateFixed className="h-6 w-6 shrink-0 text-see" />
-              )}
-              Wo ich gerade bin
-            </button>
-            <button
-              type="button"
-              className={zeile}
-              onClick={() => {
-                setBlatt(null);
-                listeSchliessen();
-                setPunktWaehlen(true);
-              }}
-            >
-              <Pointer className="h-6 w-6 shrink-0 text-see" /> Auf der Karte
-              antippen
-            </button>
-            {hinweis && (
-              <p className="rounded-2xl bg-abendsonne-zart px-3 py-2 text-[0.9rem] text-abendsonne">
-                {hinweis}
-              </p>
-            )}
-            <p className="mt-2 px-1 text-[0.95rem] font-semibold text-gedaempft">
-              Oder Ort bzw. Postleitzahl eintippen:
-            </p>
-          </div>
+      {/* Fenster „Deine Suche“ – dasselbe wie unter „Suchen“ */}
+      <SuchFenster
+        suche={s}
+        zustand={f}
+        fussText={fussText}
+        laedt={laedt || !events}
+        woZusatz={
+          <button
+            type="button"
+            onClick={() => {
+              f.schliessen();
+              setPunktWaehlen(true);
+            }}
+            className="mt-2 flex min-h-12 w-full items-center gap-3 rounded-2xl bg-flaeche-2 px-3 text-left font-semibold ring-1 ring-linie"
+          >
+            <Pointer aria-hidden className="h-5 w-5 shrink-0 text-see" /> Auf der Karte antippen
+          </button>
         }
       />
-
-      {/* Umkreis */}
-      <UntenBlatt
-        offen={blatt === "umkreis"}
-        titel="Wie weit?"
-        schliessen={() => setBlatt(null)}
-      >
-        <ul className="flex flex-col gap-1">
-          {UMKREISE.map((u) => (
-            <li key={String(u.wert)}>
-              <button
-                type="button"
-                className={zeile}
-                onClick={() => {
-                  setUmkreis(u.wert);
-                  listeSchliessen();
-                  setBlatt(null);
-                }}
-              >
-                <span className="flex-1">
-                  {u.text}
-                  {u.wert === "alle" && (
-                    <span className="block text-[0.9rem] font-normal text-gedaempft">
-                      Ganz Österreich, Slowenien und Norditalien
-                    </span>
-                  )}
-                </span>
-                {umkreis === u.wert && <Check className="h-6 w-6 text-see" />}
-              </button>
-            </li>
-          ))}
-        </ul>
-      </UntenBlatt>
-
-      {/* Kategorien */}
-      <UntenBlatt
-        offen={blatt === "kategorien"}
-        titel="Was interessiert dich?"
-        schliessen={() => setBlatt(null)}
-        fuss={
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setKategorien([]);
-                listeSchliessen();
-              }}
-              className="min-h-14 flex-1 rounded-2xl bg-flaeche-2 text-lg font-semibold"
-            >
-              Alle zeigen
-            </button>
-            <button
-              type="button"
-              onClick={() => setBlatt(null)}
-              className="min-h-14 flex-1 rounded-2xl bg-see text-lg font-semibold text-white"
-            >
-              Fertig
-            </button>
-          </div>
-        }
-      >
-        {/* Gleiche Themenwahl wie bei „Suchen“: Musik als Gruppe, Unterarten nur, wenn es welche gibt */}
-        <ThemenWahl
-          gewaehlt={kategorien}
-          aendern={(neu) => {
-            listeSchliessen();
-            setKategorien(neu);
-          }}
-          zahlen={themenZahlen}
-        />
-      </UntenBlatt>
     </>
   );
 }
