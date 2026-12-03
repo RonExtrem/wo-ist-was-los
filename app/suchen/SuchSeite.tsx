@@ -36,7 +36,10 @@ export function SuchSeite() {
   const f = useSuchFensterZustand(s);
   const { auswahl } = useSuchTexte(s);
   // Standard: nächste zuerst (Michi: „die am nächsten bei mir zuerst“), umschaltbar auf Datum
-  const sort: "naehe" | "datum" = useSearchParams().get("sort") === "datum" ? "datum" : "naehe";
+  // Ein einzelner gewählter Tag: „Nach Datum“ sagt nichts – dann immer nach Entfernung (Michis Wunsch)
+  const einTag = zeit === "datum" && !(bisDatum && bisDatum > datum);
+  const sortWahl = useSearchParams().get("sort") === "datum" ? "datum" : "naehe";
+  const sort: "naehe" | "datum" = einTag ? "naehe" : sortWahl;
   const stunde = useStunde(); // rechnet den Zeitraum neu, wenn die App über Nacht offen blieb
   const abfrage = useMemo(() => {
     if (!bereit || !stunde) return null;
@@ -87,22 +90,29 @@ export function SuchSeite() {
     }
     // Eigenes Datum: Was schon VOR dem gewählten Tag begonnen hat (Ausstellung, mehrtägiger Kirchtag), läuft dort noch –
     // es gehört oben in „Läuft an diesem Tag“, nicht unter seinen Starttag (sonst stünde „12. Dezember“ bei einer Suche im August)
+    // Von–bis: Tag für Tag ab dem ersten Tag. Schon vorher Begonnenes steht beim ersten Tag – nach dem, was dort neu
+    // beginnt, kurze Feste (Kirchtag) vor ganzjährigen Angeboten (Führungen, Ausstellungen).
     const ab = zeit === "datum" && datum ? datum : null;
+    const dauer = (e: EventKurz) => (e.ende ? new Date(e.ende).getTime() - new Date(e.beginn).getTime() : 0);
     const laufend: EventKurz[] = [];
+    const vorher: EventKurz[] = [];
     const nachTag = new Map<string, EventKurz[]>();
     for (const e of sichtbar) {
       const t = wienTag(new Date(e.beginn));
-      if (ab ? t < ab : laeuftGerade(e)) laufend.push(e);
+      if (ab && t < ab) vorher.push(e);
+      else if (!ab && laeuftGerade(e)) laufend.push(e);
       else nachTag.set(t, [...(nachTag.get(t) ?? []), e]);
     }
-    const g = [...nachTag.entries()].map(([tag, liste]) => ({ titel: tagUeberschrift(tag), events: liste }));
-    // Bei eigenem Datum: kurze Feste (Kirchtag, 8 Tage) vor ganzjährigen Angeboten (Führungen, Ausstellungen)
-    const dauer = (e: EventKurz) => (e.ende ? new Date(e.ende).getTime() - new Date(e.beginn).getTime() : 0);
-    if (ab) laufend.sort((x, y) => dauer(x) - dauer(y));
-    if (laufend.length)
-      g.unshift({ titel: !ab ? "Läuft gerade" : bisDatum && bisDatum > ab ? "Läuft in diesem Zeitraum" : "Läuft an diesem Tag", events: laufend });
+    if (ab && vorher.length) {
+      vorher.sort((x, y) => dauer(x) - dauer(y));
+      nachTag.set(ab, [...(nachTag.get(ab) ?? []), ...vorher]);
+    }
+    const g = [...nachTag.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([tag, liste]) => ({ titel: tagUeberschrift(tag), events: liste }));
+    if (laufend.length) g.unshift({ titel: "Läuft gerade", events: laufend });
     return g;
-  }, [events, sichtbar, sort, zeit, datum, bisDatum]);
+  }, [events, sichtbar, sort, zeit, datum]);
 
   const anzeigenText = !events
     ? "Wird gesucht …"
@@ -270,6 +280,7 @@ export function SuchSeite() {
                   ? `Mehr als ${MAX_LISTE} Veranstaltungen – hier die nächsten ${MAX_LISTE}. Mit Zeitraum, Umkreis oder Themen grenzt du ein.`
                   : `${events.length} ${events.length === 1 ? "Veranstaltung" : "Veranstaltungen"} gefunden`}
             </p>
+            {!einTag && (
             <div role="group" aria-label="Sortieren" className="flex w-full rounded-full bg-flaeche-2 p-1 ring-1 ring-linie">
               {(
                 [
@@ -291,6 +302,7 @@ export function SuchSeite() {
                 </button>
               ))}
             </div>
+            )}
           </div>
         )}
         {/* Gewähltes Datum weit in der Zukunft: dort ist meist noch wenig eingetragen */}

@@ -62,26 +62,27 @@ export function NeueVersion() {
           role="status"
           className="fixed inset-x-0 top-0 z-[70] px-3 pt-[calc(env(safe-area-inset-top)+0.5rem)]"
         >
-          <div className="mx-auto flex max-w-xl items-center gap-3 rounded-3xl bg-see p-3 pl-4 text-white shadow-karte">
-            <RefreshCw aria-hidden className={`h-6 w-6 shrink-0 ${laedt ? "animate-spin" : ""}`} />
-            <p className="min-w-0 flex-1 font-semibold leading-snug">
-              Es gibt eine neue Version der App.
-            </p>
+          {/* Zwei Zeilen: Text + X oben, großer Knopf darunter (nebeneinander wurde der Text Wort für Wort umgebrochen) */}
+          <div className="mx-auto max-w-xl rounded-3xl bg-see p-3 pl-4 text-white shadow-karte">
+            <div className="flex items-center gap-3">
+              <RefreshCw aria-hidden className={`h-6 w-6 shrink-0 ${laedt ? "animate-spin" : ""}`} />
+              <p className="min-w-0 flex-1 text-[1.05rem] font-semibold leading-snug">Es gibt eine neue Version der App.</p>
+              <button
+                type="button"
+                onClick={() => setSpaeter(true)}
+                aria-label="Später"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/15"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
             <button
               type="button"
               onClick={aktualisieren}
               disabled={laedt}
-              className="min-h-12 shrink-0 rounded-full bg-white px-4 font-bold text-see"
+              className="mt-2 min-h-12 w-full rounded-full bg-white px-4 text-[1.05rem] font-bold text-see"
             >
-              Jetzt aktualisieren
-            </button>
-            <button
-              type="button"
-              onClick={() => setSpaeter(true)}
-              aria-label="Später"
-              className="-ml-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/15"
-            >
-              <X className="h-5 w-5" />
+              {laedt ? "Wird aktualisiert …" : "Jetzt aktualisieren"}
             </button>
           </div>
         </motion.div>

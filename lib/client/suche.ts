@@ -30,6 +30,8 @@ export function suchZeitraum(zeit: ZeitWahl, datum: string, bisDatum: string, je
   const letzter = TAG_MUSTER.test(bisDatum) && bisDatum > datum ? bisDatum : datum;
   const ende = new Date(`${letzter}T00:00:00`);
   ende.setDate(ende.getDate() + 1);
+  // Eine Sekunde vor Mitternacht: ganztägige Termine des Folgetags (Beginn genau 0:00) gehören nicht mehr dazu
+  ende.setSeconds(ende.getSeconds() - 1);
   return { von: anfang > jetzt ? anfang : jetzt, bis: ende };
 }
 // „5“ = „Nur im Ort“: was in Klagenfurt, Villach … selbst los ist (Ort oben unter „Wo?“ wählen)
