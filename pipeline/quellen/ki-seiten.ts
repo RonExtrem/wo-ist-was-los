@@ -50,7 +50,6 @@ export const KI_SEITEN: KiSeite[] = [
   { id: "ki-koroska-si", name: "Koroška – Slowenisch-Kärnten", url: "https://koroska.si/dogodki/", land: "SI", region: "Slowenisch-Kärnten", hinweis: "Veranstaltungen in Slowenisch-Kärnten (Koroška): Slovenj Gradec (Windischgraz), Ravne na Koroškem (Gutenstein), Dravograd (Unterdrauburg), Radlje ob Dravi (Mahrenberg), Prevalje, Mežica. „SG“ = Slovenj Gradec." },
   // Friaul-Julisch Venetien (Tarvis siehe oben)
   { id: "ki-turismofvg", name: "Friaul-Julisch Venetien – Veranstaltungen (turismofvg.it)", url: "https://www.turismofvg.it/eventi", land: "IT", region: "Friaul-Julisch Venetien", hinweis: "Offizielles Tourismusportal von Friaul-Julisch Venetien. Wenn eine Veranstaltung an vielen Orten gleichzeitig stattfindet, nur den ersten Ort angeben." },
-  { id: "ki-udinetoday", name: "UdineToday – Eventi", url: "https://www.udinetoday.it/eventi/", land: "IT", region: "Friaul-Julisch Venetien", hinweis: "Veranstaltungen in der Provinz Udine (Friaul). Sagre (Dorffeste) → feste-brauchtum oder kulinarik-wein, Mercatini di Natale → advent. Weglassen: Kurse („Corsi“), Kino, Werbung/Shopping-Aktionen, Wellness-Angebote, Gesundheits- und Impfvorträge, Buchvorstellungen, Bibliotheksveranstaltungen und Tagungen.", weitereSeiten: ["https://www.udinetoday.it/eventi/pag/2/", "https://www.udinetoday.it/eventi/pag/3/"] },
   { id: "ki-planica", name: "Planica", url: "https://www.planica.si/en", land: "SI", region: "Oberkrain", hinweis: "Ort ist Planica bei Rateče/Kranjska Gora, Slowenien. Skisprung-Veranstaltungen." },
 ];
 
