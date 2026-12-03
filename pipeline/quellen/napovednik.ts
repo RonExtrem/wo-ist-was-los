@@ -122,7 +122,8 @@ export function kdajLesen(t: string): { beginn: Date; ende?: Date; ganz: boolean
   const rest = s.slice((a.index ?? 0) + a[0].length);
   const b = rest.match(/do\s+(?:[^\d,]+,\s*)?(?:(\d{1,2})\.(\d{1,2})\.(\d{4})?\s*)?(?:(\d{1,2})[:.](\d{2}))?/);
   if (b && (b[1] || b[4])) {
-    let [ej, em, ed] = b[1] ? [Number(b[3] || j), Number(b[2]), Number(b[1])] : [j, m, d];
+    const [em, ed] = b[1] ? [Number(b[2]), Number(b[1])] : [m, d];
+    let ej = b[1] ? Number(b[3] || j) : j;
     // Ende ohne Jahr vor dem Beginn → nächstes Jahr („od 11.07.2024 … do 10.01.“)
     if (b[1] && !b[3] && (em < m || (em === m && ed < d))) ej = j + 1;
     const e = wienZeit(ej, em, ed, b[4] ? Number(b[4]) : 23, b[4] ? Number(b[5]) : 59);
