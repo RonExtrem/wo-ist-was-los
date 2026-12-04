@@ -155,6 +155,7 @@ export function tourismusQuelle(s: TourismusSeite): Quelle {
       );
 
       const leer: { url: string; grund: string }[] = [];
+      const nichtGeladen: string[] = [];
       let abgerufen = 0;
       for (const url of offen.slice(0, MAX_SEITEN)) {
         try {
@@ -166,8 +167,23 @@ export function tourismusQuelle(s: TourismusSeite): Quelle {
         } catch (err) {
           // Veraltete Einträge in der Sitemap (Seite gibt es nicht mehr) wie „ohne Termin“ behandeln
           if (/HTTP 404|HTTP 410/.test((err as Error).message)) leer.push({ url, grund: "Seite weg" });
-          else hinweise.push(`${url}: übersprungen (${(err as Error).message})`);
+          else {
+            nichtGeladen.push(url);
+            hinweise.push(`${url}: übersprungen (${(err as Error).message})`);
+          }
         }
+      }
+      if (nichtGeladen.length) hinweise.unshift(`${nichtGeladen.length} Seiten diesmal nicht geladen (nächstes Mal neuer Versuch)`);
+
+      // Seiten, die nur gerade nicht geladen haben: ihre Termine als „gesehen“ zählen,
+      // sonst stünden sie nach dem Lauf fälschlich als „möglicherweise abgesagt“ da
+      if (nichtGeladen.length && !k.trocken) {
+        await db().query(
+          `UPDATE events SET zuletzt_gesehen = now()
+            WHERE status IN ('aktiv', 'geaendert')
+              AND id IN (SELECT event_id FROM event_links WHERE quelle_id = $1 AND url = ANY($2::text[]))`,
+          [s.id, nichtGeladen]
+        );
       }
 
       // Seiten ohne brauchbaren Termin merken → ein paar Wochen Ruhe
