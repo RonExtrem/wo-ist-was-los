@@ -22,6 +22,8 @@ export interface TourismusSeite {
   sprache?: string;
   /** Aus einem Sitemap-Verzeichnis nur diese Unter-Sitemaps lesen (deren Adresse ändert sich manchmal) */
   unterSitemap?: RegExp;
+  /** Adressen aus der Sitemap vorher umschreiben (z. B. wenn die Sitemap versehentlich auf einen Testserver zeigt) */
+  urlUmschreiben?: (url: string) => string;
   /** Nur diese Adressen aus der Sitemap nehmen */
   urlMuster: RegExp;
   /** … und diese nicht (z. B. Region Graz – kommt schon von graz-tourismus) */
@@ -119,11 +121,12 @@ export function tourismusQuelle(s: TourismusSeite): Quelle {
       const events: RohEvent[] = [];
       const urls = new Set<string>();
       const locs = (xml: string) => [...xml.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/g)].map((m) => m[1].replace(/&amp;/g, "&"));
+      const umschreiben = s.urlUmschreiben ?? ((u: string) => u);
       for (const sm of s.sitemaps) {
         const xml = await k.holeText(sm);
         const teile = xml.includes("<sitemapindex") ? locs(xml).filter((u) => s.unterSitemap?.test(u)) : [];
         for (const x of teile.length ? await Promise.all(teile.map((u) => k.holeText(u))) : [xml])
-          for (const u of locs(x)) if (s.urlMuster.test(u) && !s.ohne?.test(u)) urls.add(u);
+          for (const u of locs(x).map(umschreiben)) if (s.urlMuster.test(u) && !s.ohne?.test(u)) urls.add(u);
       }
       if (s.listen) {
         for (let seite = 1; seite <= s.listen.maxSeiten; seite++) {
@@ -315,6 +318,9 @@ export const TOURISMUS_SEITEN: TourismusSeite[] = [
     id: "steiermark-tourismus",
     name: "Steiermark Tourismus – Veranstaltungen (steiermark.com)",
     sitemaps: ["https://www.steiermark.com/sitemap.event.xml"],
+    // Seit dem Umbau (Dez. 2026) nennt die Sitemap den Testserver „stage2025.steiermark.com“ (braucht Passwort) –
+    // dieselben Seiten gibt es öffentlich unter www.steiermark.com
+    urlUmschreiben: (u) => u.replace(/^https:\/\/stage\d*\.steiermark\.com\//, "https://www.steiermark.com/"),
     urlMuster: /^https:\/\/www\.steiermark\.com\/de\/.+_ed_\d+$/,
     // Graz kommt schon vollständig von graztourismus.at
     ohne: /\/de\/Region-Graz\//,

@@ -81,7 +81,7 @@ async function holen(url: string, abstandMs: number, zeitMs: number): Promise<Re
         headers: { "User-Agent": KENNUNG, "Accept-Language": "de-AT,de;q=0.9" },
         signal: AbortSignal.timeout(zeitMs),
       });
-      if (res.status === 429 || res.status >= 500) throw new Error(`HTTP ${res.status}`);
+      if (res.status === 429 || res.status >= 500) throw new Error(`HTTP ${res.status} bei ${url}`);
       if (!res.ok) throw new Error(`HTTP ${res.status} bei ${url}`);
       return res;
     } catch (err) {
