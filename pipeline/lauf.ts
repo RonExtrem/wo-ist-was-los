@@ -50,7 +50,7 @@ const ALLE_QUELLEN: Quelle[] = [
   napovednik,
 ];
 // Diese Quellen antworten den GitHub-Rechnern (Rechenzentrum in den USA) seit Dez. 2026 nur mit „HTTP 503“ –
-// sie werden ab und zu von Michis PC aus gesammelt: node --env-file=.env.local pipeline/lauf.ts --quelle=steiermark-tourismus
+// sie werden wöchentlich von Michis PC aus gesammelt (Aufgabenplanung So 20:00 → pipeline/daheim-sammeln.cmd)
 const NUR_DAHEIM = new Set(["steiermark-tourismus"]);
 // Zeitgrenze: danach keine neue Quelle mehr anfangen (der Lauf soll sauber enden, bevor GitHub ihn abbricht)
 const MAX_MINUTEN = Number(process.env.MAX_MINUTEN ?? 320);
