@@ -1,8 +1,10 @@
 "use client";
 
 // „Es gibt eine neue Version“: Nach einer Veröffentlichung läuft am Handy noch die alte App weiter (sie bleibt im
-// Hintergrund offen). Beim Öffnen/Zurückholen fragen wir den Server nach seiner Version – ist sie neuer, kommt oben
-// ein Streifen mit „Jetzt aktualisieren“ (lädt die App neu, man muss sie nicht ganz schließen).
+// Hintergrund offen). Beim Öffnen/Zurückholen fragen wir den Server nach seiner Version – ist sie neuer, lädt sich die
+// App gleich selbst neu (man ist ja gerade erst zurückgekommen, es geht nichts verloren). Danach erklärt
+// „Neu in der App“ (components/NeuInDerApp.tsx), was sich geändert hat. Wird die neue Version erst während der
+// Benutzung entdeckt, kommt oben ein Streifen mit „Jetzt aktualisieren“ – mitten im Tippen lädt nichts von selbst neu.
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { RefreshCw, X } from "lucide-react";
@@ -10,6 +12,19 @@ import { RefreshCw, X } from "lucide-react";
 const EIGENE = process.env.APP_VERSION ?? "entwicklung";
 /** Nicht öfter als alle 5 Minuten fragen */
 const ABSTAND_MS = 5 * 60_000;
+/** Für welche Server-Version schon einmal selbst neu geladen wurde (kein Endlos-Neuladen, falls etwas klemmt) */
+const SELBST = "wiwl-selbst-aktualisiert";
+
+/** Service Worker auch gleich auf den neuen Stand bringen, dann neu laden */
+async function neuLaden() {
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration();
+    await reg?.update();
+  } catch {
+    /* egal */
+  }
+  window.location.reload();
+}
 
 export function NeueVersion() {
   const [neu, setNeu] = useState(false);
@@ -19,37 +34,44 @@ export function NeueVersion() {
   useEffect(() => {
     if (EIGENE === "entwicklung") return; // am PC beim Bauen nicht
     let zuletzt = 0;
-    const pruefen = () => {
-      if (document.visibilityState !== "visible" || Date.now() - zuletzt < ABSTAND_MS) return;
+    /** selbst = beim Öffnen oder Zurückholen der App: dann gleich selbst aktualisieren */
+    const pruefen = (selbst: boolean) => {
+      if (document.visibilityState !== "visible") return;
+      // Beim Zurückholen immer fragen, sonst höchstens alle 5 Minuten
+      if (!selbst && Date.now() - zuletzt < ABSTAND_MS) return;
       zuletzt = Date.now();
       fetch(`/api/version?t=${Date.now()}`, { cache: "no-store" })
         .then((r) => (r.ok ? r.json() : null))
         .then((d: { version?: string } | null) => {
-          if (d?.version && d.version !== "entwicklung" && d.version !== EIGENE) setNeu(true);
+          if (!d?.version || d.version === "entwicklung" || d.version === EIGENE) return;
+          let schonVersucht = false;
+          try {
+            schonVersucht = sessionStorage.getItem(SELBST) === d.version;
+            if (selbst && !schonVersucht) sessionStorage.setItem(SELBST, d.version);
+          } catch {
+            schonVersucht = true;
+          }
+          if (selbst && !schonVersucht) void neuLaden();
+          else setNeu(true);
         })
         .catch(() => {});
     };
-    pruefen();
-    document.addEventListener("visibilitychange", pruefen);
-    window.addEventListener("focus", pruefen);
-    const takt = setInterval(pruefen, ABSTAND_MS);
+    const beimZurueckholen = () => pruefen(true);
+    const nebenbei = () => pruefen(false);
+    pruefen(true);
+    document.addEventListener("visibilitychange", beimZurueckholen);
+    window.addEventListener("focus", nebenbei);
+    const takt = setInterval(nebenbei, ABSTAND_MS);
     return () => {
-      document.removeEventListener("visibilitychange", pruefen);
-      window.removeEventListener("focus", pruefen);
+      document.removeEventListener("visibilitychange", beimZurueckholen);
+      window.removeEventListener("focus", nebenbei);
       clearInterval(takt);
     };
   }, []);
 
-  const aktualisieren = async () => {
+  const aktualisieren = () => {
     setLaedt(true);
-    // Service Worker auch gleich auf den neuen Stand bringen, dann neu laden
-    try {
-      const reg = await navigator.serviceWorker?.getRegistration();
-      await reg?.update();
-    } catch {
-      /* egal */
-    }
-    window.location.reload();
+    void neuLaden();
   };
 
   return (

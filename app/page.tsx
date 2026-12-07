@@ -20,7 +20,10 @@ function Abschnitt({
   events,
   alleLink,
   leerText,
+  tour = "abschnitt",
 }: {
+  /** Ziel für die Tour (data-tour) */
+  tour?: string;
   titel: string;
   untertitel?: string;
   /** null = wird noch geladen */
@@ -38,7 +41,7 @@ function Abschnitt({
     [events, einstellungen.termineZusammenfassen],
   );
   return (
-    <section data-tour="abschnitt" className="mt-9">
+    <section data-tour={tour} className="mt-9">
       <div className="mb-3 flex items-end justify-between gap-3">
         <div>
           <h2 className="font-titel text-[1.6rem] leading-tight">{titel}</h2>
@@ -143,6 +146,7 @@ export default function Startseite() {
           <>
             {fehler && <p className="mt-8 rounded-3xl bg-abendsonne-zart p-5 text-abendsonne">{fehler}</p>}
             <Abschnitt
+              tour="neu"
               titel="Neu seit heute Nacht"
               untertitel={
                 neu.events == null

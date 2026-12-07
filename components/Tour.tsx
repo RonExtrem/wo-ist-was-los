@@ -5,9 +5,10 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "
 import { usePathname, useRouter } from "next/navigation";
 import { motion } from "motion/react";
 import { ChevronLeft, ChevronRight, Hand, X } from "lucide-react";
-import { setzeTourSchritt, tourAbo, tourSchritt } from "@/lib/client/tour";
+import { setzeTourSchritt, tourAbo, tourStand } from "@/lib/client/tour";
 import { useApp } from "@/lib/client/app-zustand";
-import { TOUR } from "./tour-schritte";
+import { TOUR, type TourSchritt } from "./tour-schritte";
+import { NEUIGKEITEN } from "./neuigkeiten";
 
 interface Rahmen {
   top: number;
@@ -29,8 +30,13 @@ function istFixiert(el: Element): boolean {
 }
 
 export function Tour() {
-  const schritt = useSyncExternalStore(tourAbo, tourSchritt, () => null);
-  const laeuft = schritt != null && schritt < TOUR.length;
+  const stand = useSyncExternalStore(tourAbo, tourStand, () => null);
+  const [art, nrText] = stand?.split("|") ?? ["app", ""];
+  const schritt = stand == null ? null : Number(nrText) || 0;
+  // Große Tour oder die kleine Tour einer Neuigkeit
+  const neuigkeit = art === "app" ? null : NEUIGKEITEN.find((n) => n.id === art);
+  const schritte = neuigkeit?.tour ?? TOUR;
+  const laeuft = schritt != null && schritt < schritte.length;
 
   // Während der Tour lässt sich die Seite nicht verschieben – die Tour rückt selbst alles ins Bild
   useEffect(() => {
@@ -46,10 +52,11 @@ export function Tour() {
   }, [laeuft]);
 
   if (!laeuft) return null;
-  return <TourSchrittAnzeige key={schritt} nr={schritt} />;
+  return <TourSchrittAnzeige key={stand} nr={schritt} schritte={schritte} klein={!!neuigkeit} />;
 }
 
-function TourSchrittAnzeige({ nr }: { nr: number }) {
+function TourSchrittAnzeige({ nr, schritte, klein }: { nr: number; schritte: TourSchritt[]; klein: boolean }) {
+  const TOUR = schritte;
   const s = TOUR[nr];
   const pfad = usePathname();
   const router = useRouter();
@@ -73,14 +80,20 @@ function TourSchrittAnzeige({ nr }: { nr: number }) {
   const beenden = useCallback(
     (fertig: boolean) => {
       setzeTourSchritt(null);
-      zeigeHinweis(fertig ? "Tour fertig 🎉 Du findest sie jederzeit in den Einstellungen." : "Tour beendet – starten kannst du sie jederzeit in den Einstellungen.");
+      zeigeHinweis(
+        klein
+          ? "Alles klar! Was neu ist, steht auch in den Einstellungen unter „Was ist neu?“."
+          : fertig
+            ? "Tour fertig 🎉 Du findest sie jederzeit in den Einstellungen."
+            : "Tour beendet – starten kannst du sie jederzeit in den Einstellungen."
+      );
     },
-    [zeigeHinweis]
+    [zeigeHinweis, klein]
   );
   const weiter = useCallback(() => {
     if (nr + 1 >= TOUR.length) beenden(true);
     else setzeTourSchritt(nr + 1);
-  }, [nr, beenden]);
+  }, [nr, beenden, TOUR.length]);
 
   // Auf die richtige Seite wechseln (außer bei Mitmach-Schritten – dort wechselt man selbst)
   useEffect(() => {
@@ -254,7 +267,7 @@ function TourSchrittAnzeige({ nr }: { nr: number }) {
                 onClick={weiter}
                 className="flex min-h-12 flex-1 items-center justify-center gap-1 rounded-2xl bg-see text-lg font-bold text-white"
               >
-                {nr === 0 ? "Los geht's" : nr + 1 === TOUR.length ? "Fertig" : "Weiter"}
+                {nr === 0 && !klein ? "Los geht's" : nr + 1 === TOUR.length ? "Fertig" : "Weiter"}
                 {nr + 1 < TOUR.length && <ChevronRight className="h-5 w-5" />}
               </button>
             </div>

@@ -10,6 +10,7 @@ import { Willkommen } from "@/components/Willkommen";
 import { Tour } from "@/components/Tour";
 import { HinweisLeiste } from "@/components/HinweisLeiste";
 import { NeueVersion } from "@/components/NeueVersion";
+import { NeuInDerApp } from "@/components/NeuInDerApp";
 import "./globals.css";
 
 // Atkinson Hyperlegible: entwickelt für bessere Lesbarkeit bei Sehschwäche
@@ -49,6 +50,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <ErinnerungsFrage />
             <HinweisLeiste />
             <NeueVersion />
+            <NeuInDerApp />
             <Willkommen />
             <Tour />
           </Suspense>

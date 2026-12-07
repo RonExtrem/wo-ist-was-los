@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { House, Check, Sun, Moon, SunMoon, GraduationCap } from "lucide-react";
+import { House, Check, Sun, Moon, SunMoon, GraduationCap, Sparkles } from "lucide-react";
 import { tourStarten } from "@/lib/client/tour";
+import { neuigkeitenZeigen } from "@/components/NeuInDerApp";
 import { useApp } from "@/lib/client/app-zustand";
 import { OrtSuche } from "@/components/StartpunktWahl";
 import { AnsichtWahl } from "@/components/EventListe";
@@ -57,6 +58,13 @@ export default function Einstellungen() {
           className="flex min-h-14 w-full items-center gap-3 rounded-2xl bg-see px-4 text-left text-lg font-bold text-white"
         >
           <GraduationCap className="h-6 w-6" /> Tour durch die App starten
+        </button>
+        <button
+          type="button"
+          onClick={neuigkeitenZeigen}
+          className="mt-2 flex min-h-14 w-full items-center gap-3 rounded-2xl bg-flaeche-2 px-4 text-left text-lg font-bold ring-1 ring-linie"
+        >
+          <Sparkles className="h-6 w-6 text-abendsonne" /> Was ist neu?
         </button>
       </Karte>
 
