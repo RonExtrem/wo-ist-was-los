@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import { zaehleRegionen } from "@/lib/events-server";
+import { neuAusText } from "@/lib/event-typ";
 
 function liste(v: string | null): string[] | undefined {
   const l = v?.split(",").map((s) => s.trim()).filter(Boolean);
@@ -14,7 +15,6 @@ export async function GET(req: NextRequest) {
   if (!von || !bis || Number.isNaN(Date.parse(von)) || Number.isNaN(Date.parse(bis))) {
     return Response.json({ fehler: "Datum ungültig" }, { status: 400 });
   }
-  const neu = Number(p.get("neu"));
   // Optional: Umkreis um einen Punkt (dann zählen die Länder nur darin)
   const lat = Number(p.get("lat"));
   const lng = Number(p.get("lng"));
@@ -31,7 +31,7 @@ export async function GET(req: NextRequest) {
       kategorien: liste(p.get("kat")),
       nurGratis: p.get("gratis") === "1",
       suche: p.get("q")?.slice(0, 80),
-      neuTage: Number.isFinite(neu) && neu > 0 ? neu : undefined,
+      neuTage: neuAusText(p.get("neu")),
     });
     return Response.json({ zahlen }, { headers: { "Cache-Control": "private, max-age=120" } });
   } catch (err) {

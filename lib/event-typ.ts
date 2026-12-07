@@ -40,12 +40,22 @@ export interface EventFilter {
   regionen?: string[];
   nurGratis?: boolean;
   suche?: string;
-  /** Nur Events, die in den letzten X Tagen neu dazugekommen sind */
-  neuTage?: number;
+  /** Nur neu dazugekommene Events: seit dem letzten Nachtlauf („nacht“) oder der letzten X Tage */
+  neuTage?: NeuWahl;
   /** Höchstzahl der Ergebnisse (Karte braucht mehr als die Liste) */
   max?: number;
   /** „naehe“ = nächste zuerst, sonst nach Beginn */
   sortierung?: "naehe" | "datum";
+}
+
+/** „Nur neu dazugekommene“: seit heute Nacht oder die letzten X Tage */
+export type NeuWahl = "nacht" | number;
+
+/** Wert aus der Adresse („nacht“, „3“, „7“ …) lesen – alles andere = kein Filter */
+export function neuAusText(v: string | null | undefined): NeuWahl | undefined {
+  if (v === "nacht") return "nacht";
+  const n = Number(v);
+  return Number.isFinite(n) && n > 0 ? Math.min(Math.round(n), 30) : undefined;
 }
 
 export const LAENDER: Record<string, { name: string; flagge: string }> = {

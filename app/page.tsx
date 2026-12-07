@@ -77,6 +77,8 @@ export default function Startseite() {
     const basis = { lat: startpunkt.lat, lng: startpunkt.lng };
     const dreiMonate = zeitfenster("drei-monate");
     return {
+      // Alles, was seit dem letzten Nachtlauf dazugekommen ist – egal wie weit voraus (Wunsch von Michis Vater)
+      neu: { ...basis, radius: umkreis, ...zeitfenster("jahr"), neu: "nacht" as const, max: 300 },
       heuteMorgen: { ...basis, radius: umkreis, ...zeitfenster("heute-morgen"), max: 60 },
       wochenende: { ...basis, radius: umkreis, ...zeitfenster("wochenende"), max: 60 },
       fuerDich: interessen.length ? { ...basis, radius: umkreis, ...zeitfenster("monat"), kat: interessen, max: 60 } : null,
@@ -91,6 +93,7 @@ export default function Startseite() {
     };
   }, [bereit, stunde, startpunkt.lat, startpunkt.lng, umkreis, weit, interessen]);
 
+  const neu = useEvents(abfragen?.neu ?? null);
   const heuteMorgen = useEvents(abfragen?.heuteMorgen ?? null);
   const wochenende = useEvents(abfragen?.wochenende ?? null);
   const fuerDich = useEvents(abfragen?.fuerDich ?? null);
@@ -98,7 +101,8 @@ export default function Startseite() {
   const laender = useZahlen(abfragen?.zahlen ?? null);
 
   const nurMessen = useMemo(() => messen.events?.filter((e) => /messe/i.test(e.titel)) ?? null, [messen.events]);
-  const fehler = heuteMorgen.fehler ?? wochenende.fehler ?? fuerDich.fehler ?? messen.fehler;
+  const neuAnzahl = neu.events?.length ?? 0;
+  const fehler = neu.fehler ?? heuteMorgen.fehler ?? wochenende.fehler ?? fuerDich.fehler ?? messen.fehler;
   const katParam = interessen.join(",");
 
   return (
@@ -138,6 +142,19 @@ export default function Startseite() {
         ) : (
           <>
             {fehler && <p className="mt-8 rounded-3xl bg-abendsonne-zart p-5 text-abendsonne">{fehler}</p>}
+            <Abschnitt
+              titel="Neu seit heute Nacht"
+              untertitel={
+                neu.events == null
+                  ? "frisch gesammelt, in deiner Nähe"
+                  : neuAnzahl
+                    ? `${neuAnzahl >= 300 ? "Über 300" : neuAnzahl} neue · bis ${umkreis} km`
+                    : undefined
+              }
+              events={neu.events}
+              alleLink={`/suchen?neu=nacht&zeit=jahr&radius=${umkreis}`}
+              leerText="Seit heute Nacht ist in deinem Umkreis nichts Neues dazugekommen. Unter „Suchen“ → „Nur neu dazugekommene“ siehst du auch die letzten Tage."
+            />
             <Abschnitt
               titel="Heute & morgen"
               untertitel="in deiner Nähe"

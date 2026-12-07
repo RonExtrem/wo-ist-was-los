@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { EventKurz } from "@/lib/event-typ";
+import type { EventKurz, NeuWahl } from "@/lib/event-typ";
 
 export interface EventAbfrage {
   lat: number;
@@ -14,7 +14,7 @@ export interface EventAbfrage {
   region?: string[];
   gratis?: boolean;
   q?: string;
-  neu?: number;
+  neu?: NeuWahl;
   max?: number;
   /** „naehe“ = nächste zuerst (Server sortiert, damit bei vielen Treffern wirklich die nächsten kommen) */
   sort?: "naehe" | "datum";

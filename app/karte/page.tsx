@@ -349,13 +349,13 @@ function KartenInhalt() {
                       <Tag aria-hidden className="h-4 w-4 text-see" /> Nur gratis <X className="h-4 w-4" aria-label="Filter entfernen" />
                     </button>
                   )}
-                  {s.neu > 0 && (
+                  {!!s.neu && (
                     <button
                       type="button"
                       onClick={() => s.setze({ neu: null })}
                       className="pointer-events-auto flex min-h-11 items-center gap-1.5 rounded-full bg-flaeche/95 px-3.5 text-[0.95rem] font-semibold shadow-md ring-1 ring-linie backdrop-blur"
                     >
-                      <Sparkles aria-hidden className="h-4 w-4 text-abendsonne" /> Nur neue <X className="h-4 w-4" aria-label="Filter entfernen" />
+                      <Sparkles aria-hidden className="h-4 w-4 text-abendsonne" /> {s.neu === "nacht" ? "Neu seit heute Nacht" : "Nur neue"} <X className="h-4 w-4" aria-label="Filter entfernen" />
                     </button>
                   )}
               </div>

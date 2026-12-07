@@ -4,7 +4,7 @@
 // Gleich auf „Suchen“ und auf der „Karte“ – eine Suche, ein Aussehen.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { CalendarDays, CalendarSearch, Check, ChevronDown, Globe, LayoutGrid, ListFilter, LoaderCircle, MapPin, MoveHorizontal, Pencil, RotateCcw, Shapes, Tag } from "lucide-react";
+import { CalendarDays, CalendarSearch, Check, ChevronDown, Globe, LayoutGrid, ListFilter, LoaderCircle, MapPin, MoveHorizontal, Pencil, RotateCcw, Shapes, Sparkles, Tag, X } from "lucide-react";
 import { useApp } from "@/lib/client/app-zustand";
 import { useStunde } from "@/lib/client/use-stunde";
 import { aufStunde, useZahlen } from "@/lib/client/use-zahlen";
@@ -15,7 +15,7 @@ import { ThemenWahl } from "@/components/ThemenWahl";
 import { KalenderBereich, tageZwischen } from "@/components/KalenderBereich";
 import { UntenBlatt } from "@/components/UntenBlatt";
 import { KATEGORIEN, MUSIK_GRUPPE, MUSIK_IDS, istMusik } from "@/lib/kategorien";
-import { LAENDER } from "@/lib/event-typ";
+import { LAENDER, type NeuWahl } from "@/lib/event-typ";
 import { REGIONEN, landVonRegion } from "@/lib/regionen";
 import { wienTag } from "@/lib/datum";
 
@@ -69,6 +69,56 @@ function Chip({ an, onClick, children }: { an: boolean; onClick: () => void; chi
       {an && <Check aria-hidden className="-ml-1 h-4 w-4" />}
       {children}
     </button>
+  );
+}
+
+/** „Nur neu dazugekommene“: seit dem letzten Nachtlauf oder zum Nachholen die letzten Tage (Wunsch von Michis Vater) */
+const NEU_WAHL: { wert: NeuWahl; text: string }[] = [
+  { wert: "nacht", text: "Seit heute Nacht" },
+  { wert: 3, text: "Letzte 3 Tage" },
+  { wert: 7, text: "Letzte Woche" },
+];
+
+export function neuText(neu: NeuWahl): string {
+  if (neu === "nacht") return "Neu seit heute Nacht";
+  if (neu === 1) return "Neu in den letzten 24 Stunden";
+  if (neu === 7) return "Neu in der letzten Woche";
+  return `Neu in den letzten ${neu} Tagen`;
+}
+
+/** Knöpfe „Seit heute Nacht | Letzte 3 Tage | Letzte Woche“ (ein Wert aus einer Mitteilung, z. B. 4 Tage, steht zusätzlich da) */
+function NeuKnoepfe({ suche: s }: { suche: Suche }) {
+  const optionen = s.neu && !NEU_WAHL.some((o) => o.wert === s.neu) ? [...NEU_WAHL, { wert: s.neu, text: s.neu === 1 ? "Letzte 24 Stunden" : `Letzte ${s.neu} Tage` }] : NEU_WAHL;
+  return (
+    <div className="flex flex-wrap gap-2">
+      {optionen.map((o) => (
+        <Chip key={o.wert} an={s.neu === o.wert} onClick={() => s.setze({ neu: String(o.wert) })}>
+          {o.text}
+        </Chip>
+      ))}
+    </div>
+  );
+}
+
+/** Über der Ergebnisliste: welche „Neuen“ gerade gezeigt werden, umschaltbar und mit ✕ zum Entfernen */
+export function NeuLeiste({ suche: s }: { suche: Suche }) {
+  if (!s.neu) return null;
+  return (
+    <div className="mt-4 rounded-3xl bg-abendsonne-zart p-3 ring-1 ring-abendsonne/30">
+      <div className="mb-2 flex items-center gap-2 pl-1">
+        <Sparkles aria-hidden className="h-5 w-5 shrink-0 text-abendsonne" />
+        <p className="min-w-0 flex-1 font-bold leading-tight">Nur neu dazugekommene</p>
+        <button
+          type="button"
+          onClick={() => s.setze({ neu: null })}
+          aria-label="„Nur neu dazugekommene“ ausschalten"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-flaeche"
+        >
+          <X aria-hidden className="h-5 w-5" />
+        </button>
+      </div>
+      <NeuKnoepfe suche={s} />
+    </div>
   );
 }
 
@@ -204,7 +254,7 @@ export function useSuchTexte(s: Suche) {
     zeitText,
     themenNamen.length > 4 ? `${themenNamen.length} Themen` : themenNamen.map(kurz).join(", "),
     s.gratis ? "Nur gratis" : null,
-    s.neu ? "Nur neue" : null,
+    s.neu ? (s.neu === "nacht" ? "Neu seit heute Nacht" : "Nur neue") : null,
   ].filter((x): x is string => !!x);
   return { ortText, zeitText, weitText, wasText, gebiete, regionName, auswahl };
 }
@@ -606,6 +656,22 @@ export function SuchFenster({
           text="Nur gratis"
           unten={s.gratis ? "Nur Veranstaltungen ohne Eintritt" : "Auch mit Eintritt"}
         />
+        <div className="mt-2">
+          <Schalter
+            an={!!s.neu}
+            // Neues kann weit voraus liegen – darum beim Einschalten gleich ein ganzes Jahr (außer bei eigenem Datum)
+            onClick={() => s.setze(s.neu ? { neu: null } : { neu: "nacht", ...(s.zeit === "datum" ? {} : { zeit: "jahr" }) })}
+            icon={Sparkles}
+            farbe="var(--abendsonne)"
+            text="Nur neu dazugekommene"
+            unten={s.neu ? neuText(s.neu) : "Alles, auch schon länger Eingetragenes"}
+          />
+          {s.neu && (
+            <div className="mt-2 pl-1">
+              <NeuKnoepfe suche={s} />
+            </div>
+          )}
+        </div>
       </div>
 
       {mitDarstellung && (

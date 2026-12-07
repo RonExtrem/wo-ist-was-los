@@ -9,6 +9,7 @@ import { useApp } from "@/lib/client/app-zustand";
 import { adresseErsetzen } from "@/lib/client/zurueck-taste";
 import { landVonRegion } from "@/lib/regionen";
 import { wienTag, zeitfenster } from "@/lib/datum";
+import { neuAusText, type NeuWahl } from "@/lib/event-typ";
 
 export const ZEITEN = [
   { id: "heute-morgen", text: "Heute & morgen" },
@@ -37,9 +38,9 @@ export function suchZeitraum(zeit: ZeitWahl, datum: string, bisDatum: string, je
 // „5“ = „Nur im Ort“: was in Klagenfurt, Villach … selbst los ist (Ort oben unter „Wo?“ wählen)
 export const UMKREISE = ["5", "10", "25", "50", "75", "100", "150", "alle"] as const;
 /** Diese Angaben in der Adresse setzt „Zurücksetzen“ zurück */
-export const FILTER_PARAMETER = ["kat", "land", "region", "gratis", "radius", "zeit", "datum", "bisdatum"];
+export const FILTER_PARAMETER = ["kat", "land", "region", "gratis", "radius", "zeit", "datum", "bisdatum", "neu"];
 /** Das wandert zwischen Suchen und Karte mit (dazu Suchtext und „Nur neue“) */
-const GETEILT = [...FILTER_PARAMETER, "q", "neu", "in"];
+const GETEILT = [...FILTER_PARAMETER, "q", "in"];
 const SPEICHER = "wiwl-suche";
 
 function gemerkt(): string {
@@ -81,7 +82,7 @@ export function useSuche() {
   const region = useMemo(() => regionText.split(",").filter(Boolean), [regionText]);
   const gratis = params.get("gratis") === "1";
   const q = params.get("q") ?? "";
-  const neu = Number(params.get("neu")) || 0;
+  const neu = neuAusText(params.get("neu"));
   const etwasGefiltert = FILTER_PARAMETER.some((p) => params.has(p));
   // Suchtext „Überall“ (Standard): Ort, Umkreis, Themen und „Nur gratis“ gelten dann nicht – nur der Zeitraum.
   // „In meiner Auswahl“: der Suchtext grenzt die eingestellte Suche weiter ein.
@@ -91,7 +92,7 @@ export function useSuche() {
   const wirksam = useMemo(
     () =>
       ueberall
-        ? { radius: "alle", kat: [] as string[], land: [] as string[], region: [] as string[], gratis: false, neu: 0 }
+        ? { radius: "alle", kat: [] as string[], land: [] as string[], region: [] as string[], gratis: false, neu: undefined as NeuWahl | undefined }
         : { radius, kat, land, region, gratis, neu },
     [ueberall, radius, kat, land, region, gratis, neu]
   );

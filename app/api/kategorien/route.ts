@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import { zaehleKategorien } from "@/lib/events-server";
+import { neuAusText } from "@/lib/event-typ";
 
 function liste(v: string | null): string[] | undefined {
   const l = v?.split(",").map((s) => s.trim()).filter(Boolean);
@@ -22,7 +23,6 @@ export async function GET(req: NextRequest) {
   }
   const r = p.get("radius");
   const radius = r === "alle" || !r ? null : Number(r);
-  const neu = Number(p.get("neu"));
   try {
     const zahlen = await zaehleKategorien({
       lat,
@@ -34,7 +34,7 @@ export async function GET(req: NextRequest) {
       regionen: liste(p.get("region")),
       nurGratis: p.get("gratis") === "1",
       suche: p.get("q")?.slice(0, 80),
-      neuTage: Number.isFinite(neu) && neu > 0 ? neu : undefined,
+      neuTage: neuAusText(p.get("neu")),
     });
     return Response.json({ zahlen }, { headers: { "Cache-Control": "private, max-age=120" } });
   } catch (err) {

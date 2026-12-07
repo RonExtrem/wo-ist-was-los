@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import { ladeEvents, ladeEventsNachIds } from "@/lib/events-server";
+import { neuAusText } from "@/lib/event-typ";
 
 function zahl(v: string | null, standard: number | null): number | null {
   if (v == null || v === "") return standard;
@@ -50,7 +51,7 @@ export async function GET(req: NextRequest) {
       regionen: liste(p.get("region")),
       nurGratis: p.get("gratis") === "1",
       suche: p.get("q")?.slice(0, 80),
-      neuTage: zahl(p.get("neu"), null) ?? undefined,
+      neuTage: neuAusText(p.get("neu")),
       max: zahl(p.get("max"), null) ?? undefined,
       sortierung: p.get("sort") === "naehe" ? "naehe" : "datum",
     });

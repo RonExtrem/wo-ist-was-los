@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import Link from "next/link";
 import { ArrowLeft, CalendarDays, List, LoaderCircle, MapPin, Mic, Search, Sparkles, X } from "lucide-react";
-import type { EventKurz } from "@/lib/event-typ";
+import type { EventKurz, NeuWahl } from "@/lib/event-typ";
 import { laeuftBisText, tagText, wannKurz, wienTag } from "@/lib/datum";
 import { useApp } from "@/lib/client/app-zustand";
 import { KategorieBild } from "@/components/KategorieBild";
@@ -104,7 +104,7 @@ export function SuchFeld({
   lng: number;
   radius: number | "alle";
   /** Aktive Filter der Liste – die Vorschläge zählen mit denselben, damit „N Treffer" zur Liste passt */
-  filter?: { kat: string[]; land: string[]; region: string[]; gratis: boolean; neu: number };
+  filter?: { kat: string[]; land: string[]; region: string[]; gratis: boolean; neu?: NeuWahl };
   /** Läuft unter dem Suchfeld mit (z. B. Zeile „Deine Auswahl“) */
   zusatz?: ReactNode;
   /** Der mitlaufende Kopf (zum Messen seiner Höhe) */

@@ -3,14 +3,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { CalendarDays, LoaderCircle, MapPin, Pencil, RotateCcw, Sparkles, Tag, X } from "lucide-react";
+import { CalendarDays, LoaderCircle, MapPin, Pencil, RotateCcw, Tag, X } from "lucide-react";
 import { useApp } from "@/lib/client/app-zustand";
 import { useEvents } from "@/lib/client/use-events";
 import { useStunde } from "@/lib/client/use-stunde";
 import { suchZeitraum, useSuche } from "@/lib/client/suche";
 import { EventListe } from "@/components/EventListe";
 import { SuchFeld } from "@/components/SuchFeld";
-import { ModusWahl, SuchFenster, SuchKarte, datumText, useSuchFensterZustand, useSuchTexte } from "@/components/SuchFenster";
+import { ModusWahl, NeuLeiste, SuchFenster, SuchKarte, datumText, useSuchFensterZustand, useSuchTexte } from "@/components/SuchFenster";
 import { type EventKurz } from "@/lib/event-typ";
 import { laeuftGerade, nachErstemTag, tagUeberschrift, wienTag } from "@/lib/datum";
 import { termineZusammenfassenInReihenfolge } from "@/lib/client/termine-gruppieren";
@@ -223,16 +223,7 @@ export function SuchSeite() {
         }
       />
 
-      {neu > 0 && (
-        <button
-          type="button"
-          onClick={() => setze({ neu: null })}
-          className="mt-4 flex min-h-12 items-center gap-2 rounded-full bg-abendsonne px-4 font-semibold text-white shadow"
-        >
-          <Sparkles className="h-5 w-5" /> Nur neue der letzten {neu === 1 ? "24 Stunden" : `${neu} Tage`}
-          <X className="h-5 w-5" aria-label="Filter entfernen" />
-        </button>
-      )}
+      <NeuLeiste suche={s} />
 
       {/* Suchtext aktiv: überall oder nur in der eingestellten Suche? */}
       {q && (

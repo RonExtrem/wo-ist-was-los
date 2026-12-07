@@ -36,6 +36,21 @@ const MAX_ERGEBNISSE = 400;
  */
 export const NOCH_NICHT_VORBEI_SQL = `coalesce(e.ende, e.beginn + CASE WHEN e.ganztaegig THEN interval '1 day' ELSE interval '2 hours' END)`;
 
+/**
+ * „Neu seit heute Nacht“ = seit dem Start des letzten vollständigen Nachtlaufs (Teil-Läufe einzelner Quellen zählen
+ * nicht als Grenze; was sie eintragen, ist trotzdem neu). Fehlt er (noch nie gelaufen), gelten 24 Stunden.
+ */
+const LETZTE_NACHT_SQL = `coalesce((SELECT max(gestartet) FROM sammler_laeufe WHERE bericht->>'teil' = 'false'), now() - interval '1 day')`;
+
+/** Bedingung für „Nur neu dazugekommene“ mit Parameter $n: NULL = aus, 0 = seit heute Nacht, sonst die letzten X Tage */
+function neuBedingung(n: number): string {
+  return `($${n}::int IS NULL OR e.erstellt >= CASE WHEN $${n}::int = 0 THEN ${LETZTE_NACHT_SQL} ELSE now() - make_interval(days => $${n}::int) END)`;
+}
+function neuParameter(neu: EventFilter["neuTage"]): number | null {
+  if (neu === "nacht") return 0;
+  return neu ? Math.min(Math.max(Math.round(neu), 1), 30) : null;
+}
+
 /** Suchtext für ILIKE: %, _ und \ sind dort Platzhalter und werden darum maskiert. */
 function suchMuster(text: string | undefined): string | null {
   const t = text?.trim();
@@ -62,7 +77,7 @@ export async function ladeEvents(f: EventFilter): Promise<EventKurz[]> {
         AND ($7::text[] IS NULL OR e.land = ANY($7::text[]))
         AND (NOT $8::boolean OR e.gratis = true)
         AND ($9::text IS NULL OR e.titel ILIKE $9 OR e.ort_name ILIKE $9 OR e.kurzbeschreibung ILIKE $9)
-        AND ($10::int IS NULL OR e.erstellt >= now() - make_interval(days => $10::int))
+        AND ${neuBedingung(10)}
         AND ($11::text[] IS NULL OR e.region = ANY($11::text[]) OR e.land <> ALL($12::text[]))
       ORDER BY ${
         // Nächste zuerst: auf ganze km gerundet (so wie angezeigt), bei gleicher Entfernung das frühere zuerst
@@ -81,7 +96,7 @@ export async function ladeEvents(f: EventFilter): Promise<EventKurz[]> {
       f.laender?.length ? f.laender : null,
       !!f.nurGratis,
       suche,
-      f.neuTage ? Math.min(Math.max(Math.round(f.neuTage), 1), 30) : null,
+      neuParameter(f.neuTage),
       reg.db.length ? reg.db : null,
       reg.laender,
     ]
@@ -107,7 +122,7 @@ export async function zaehleKategorien(f: Omit<EventFilter, "kategorien" | "max"
         AND ($6::text[] IS NULL OR e.land = ANY($6::text[]))
         AND (NOT $7::boolean OR e.gratis = true)
         AND ($8::text IS NULL OR e.titel ILIKE $8 OR e.ort_name ILIKE $8 OR e.kurzbeschreibung ILIKE $8)
-        AND ($9::int IS NULL OR e.erstellt >= now() - make_interval(days => $9::int))
+        AND ${neuBedingung(9)}
         AND ($10::text[] IS NULL OR e.region = ANY($10::text[]) OR e.land <> ALL($11::text[])))
      SELECT k AS kategorie, count(*)::int AS n FROM treffer, unnest(treffer.kategorien) AS k GROUP BY 1
      UNION ALL
@@ -122,7 +137,7 @@ export async function zaehleKategorien(f: Omit<EventFilter, "kategorien" | "max"
       f.laender?.length ? f.laender : null,
       !!f.nurGratis,
       suchMuster(f.suche),
-      f.neuTage ? Math.min(Math.max(Math.round(f.neuTage), 1), 30) : null,
+      neuParameter(f.neuTage),
       reg.db.length ? reg.db : null,
       reg.laender,
       MUSIK_IDS,
@@ -152,7 +167,7 @@ export async function zaehleRegionen(
         AND ($3::text[] IS NULL OR e.kategorien && $3::text[])
         AND (NOT $4::boolean OR e.gratis = true)
         AND ($5::text IS NULL OR e.titel ILIKE $5 OR e.ort_name ILIKE $5 OR e.kurzbeschreibung ILIKE $5)
-        AND ($6::int IS NULL OR e.erstellt >= now() - make_interval(days => $6::int))
+        AND ${neuBedingung(6)}
       GROUP BY 1, 2`,
     [
       f.von,
@@ -160,7 +175,7 @@ export async function zaehleRegionen(
       f.kategorien?.length ? f.kategorien : null,
       !!f.nurGratis,
       suchMuster(f.suche),
-      f.neuTage ? Math.min(Math.max(Math.round(f.neuTage), 1), 30) : null,
+      neuParameter(f.neuTage),
       mitUmkreis ? f.radiusKm : null,
       mitUmkreis ? f.lat : 0,
       mitUmkreis ? f.lng : 0,
