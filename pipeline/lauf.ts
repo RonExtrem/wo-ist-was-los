@@ -49,9 +49,9 @@ const ALLE_QUELLEN: Quelle[] = [
   // Ganz Slowenien (napovednik.com) – Österreich hat Vorrang, darum zuletzt
   napovednik,
 ];
-// Diese Quellen antworten den GitHub-Rechnern (Rechenzentrum in den USA) seit Dez. 2026 nur mit „HTTP 503“ –
+// Diese Quellen lassen die GitHub-Rechner (Rechenzentrum in den USA) seit Dez. 2026 nicht herein („HTTP 503“/„fetch failed“) –
 // sie werden wöchentlich von Michis PC aus gesammelt (Aufgabenplanung So 20:00 → pipeline/daheim-sammeln.cmd)
-const NUR_DAHEIM = new Set(["steiermark-tourismus"]);
+const NUR_DAHEIM = new Set(["steiermark-tourismus", "ki-turismofvg"]);
 // Zeitgrenze: danach keine neue Quelle mehr anfangen (der Lauf soll sauber enden, bevor GitHub ihn abbricht)
 const MAX_MINUTEN = Number(process.env.MAX_MINUTEN ?? 320);
 
@@ -77,7 +77,8 @@ async function main() {
   const laufStart = new Date();
   // --quelle=gemeinde-* → alle Quellen, deren Kennung so beginnt
   const passt = (id: string) =>
-    !nurQuelle || (nurQuelle.endsWith("*") ? id.startsWith(nurQuelle.slice(0, -1)) : id === nurQuelle);
+    !nurQuelle ||
+    (nurQuelle === "daheim" ? NUR_DAHEIM.has(id) : nurQuelle.endsWith("*") ? id.startsWith(nurQuelle.slice(0, -1)) : id === nurQuelle);
   const aufGithub = process.env.GITHUB_ACTIONS === "true";
   const quellen = ALLE_QUELLEN.filter((q) => passt(q.id) && !(aufGithub && NUR_DAHEIM.has(q.id)));
   if (!quellen.length) throw new Error(`Unbekannte Quelle: ${nurQuelle}`);
