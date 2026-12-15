@@ -3,11 +3,11 @@
 import Link from "next/link";
 import { useState } from "react";
 import { motion } from "motion/react";
-import { MapPin, TriangleAlert, Clock, CalendarDays, ChevronDown } from "lucide-react";
+import { MapPin, TriangleAlert, Clock, CalendarDays, CalendarClock, ChevronDown } from "lucide-react";
 import type { EventKurz } from "@/lib/event-typ";
 import { LAENDER } from "@/lib/event-typ";
 import type { Ansicht } from "@/lib/client/app-zustand";
-import { kalenderblatt, laeuftBisText, laeuftGerade, tagText, wienTag, zeitText } from "@/lib/datum";
+import { kalenderblatt, laengerLaufend, laeuftBisText, laeuftGerade, tagText, wienTag, zeitText } from "@/lib/datum";
 import { KategorieBild, kategorieInfo } from "./KategorieBild";
 import { HerzKnopf } from "./HerzKnopf";
 
@@ -36,6 +36,38 @@ function Kalenderblatt({ iso, klein }: { iso: string; klein?: boolean }) {
       <div className={`font-titel text-foreground ${klein ? "text-xl" : "text-2xl"}`}>{blatt.tag}</div>
       <div className="text-[0.7rem] font-semibold text-gedaempft">{blatt.monat}</div>
     </div>
+  );
+}
+
+/** Kalenderblatt für Veranstaltungen, die schon länger laufen: oben grün „LÄUFT“, darunter das Ende („bis 31. Dez“). */
+function LaeuftBlatt({ ende, klein }: { ende: string; klein?: boolean }) {
+  const blatt = kalenderblatt(ende);
+  return (
+    <div
+      aria-label={`läuft bis ${blatt.tag}. ${blatt.monat}`}
+      className={`overflow-hidden rounded-2xl bg-flaeche/95 text-center leading-none shadow ${klein ? "min-w-12" : "min-w-14"}`}
+    >
+      <div className="bg-laerche px-1.5 py-[3px] text-[0.62rem] font-bold tracking-wide text-flaeche">LÄUFT</div>
+      <div className={klein ? "px-2 pb-1 pt-0.5" : "px-2.5 pb-1.5 pt-1"}>
+        <div className="text-[0.68rem] font-semibold text-gedaempft">bis</div>
+        <div className={`font-titel text-foreground ${klein ? "text-lg" : "text-2xl"}`}>{blatt.tag}</div>
+        <div className="text-[0.68rem] font-semibold text-gedaempft">{blatt.monat}</div>
+      </div>
+    </div>
+  );
+}
+
+/** „Läuft seit 5. Nov · noch 18 Tage“ – grün hinterlegt, damit man auf einen Blick sieht: das ist kein vergangener Termin. */
+function LaeuftHinweis({ text, klein }: { text: string; klein?: boolean }) {
+  return (
+    <p
+      className={`mt-1 flex w-fit max-w-full items-start gap-1.5 rounded-lg bg-laerche/15 px-2 py-0.5 font-semibold leading-snug text-laerche ${
+        klein ? "text-[0.82rem]" : "text-[0.9rem]"
+      }`}
+    >
+      <CalendarClock aria-hidden className={`shrink-0 ${klein ? "mt-px h-3.5 w-3.5" : "mt-0.5 h-4 w-4"}`} />
+      <span className="min-w-0">{text}</span>
+    </p>
   );
 }
 
@@ -136,6 +168,9 @@ export function EventKarte({
   const blattIso = vorher ? `${ab}T12:00:00Z` : event.beginn;
   // „läuft bis 31. Dez“ sagt mehr als „läuft gerade“ – und passt auch, wenn der gesuchte Tag in der Zukunft liegt
   const laeuftText = laeuft && event.ende ? laeuftBisText({ ...event, ende: event.ende }, ab) : "läuft gerade";
+  // Läuft schon länger (ab 4 Tagen) → grüner Rand, Kalenderblatt „LÄUFT bis …“ und „Läuft seit … · noch … Tage“
+  const lang = laeuft ? laengerLaufend(event, ab) : null;
+  const blatt = (klein?: boolean) => (lang ? <LaeuftBlatt ende={lang.ende} klein={klein} /> : <Kalenderblatt iso={blattIso} klein={klein} />);
   const abgesagt = event.status === "abgesagt";
   const wann = `${zeigeTag && !laeuft ? `${tagText(event.beginn)} · ` : ""}${zeitText(event)}`;
   const titelKlasse = `font-titel text-foreground hyphens-auto [overflow-wrap:anywhere] ${abgesagt ? "line-through opacity-60" : ""}`;
@@ -153,7 +188,7 @@ export function EventKarte({
         <Link
           href={`/event/${event.id}`}
           className={`group block overflow-hidden bg-flaeche shadow-karte transition-transform active:scale-[0.99] ${
-            mehrere ? "ring-2 ring-abendsonne" : "ring-1 ring-linie"
+            mehrere ? "ring-2 ring-abendsonne" : lang ? "ring-2 ring-laerche" : "ring-1 ring-linie"
           } ${linkKlasse}`}
         >
           {inhalt}
@@ -173,7 +208,7 @@ export function EventKarte({
             <Bild event={event} kat={hauptKat} className="h-full w-full" />
           </div>
         ) : zeigeTag ? (
-          <Kalenderblatt iso={blattIso} klein />
+          blatt(true)
         ) : (
           <div className="h-12 w-12 shrink-0 overflow-hidden rounded-xl">
             <KategorieBild kategorie={hauptKat} className="h-full w-full" />
@@ -181,15 +216,19 @@ export function EventKarte({
         )}
         <div className="min-w-0 flex-1">
           <h3 className={`${titelKlasse} line-clamp-2 leading-snug ${mitBild ? "text-[1.02rem]" : "text-[1.1rem]"}`}>{event.titel}</h3>
-          <p className="mt-0.5 truncate text-[0.9rem] text-gedaempft">
-            {laeuft && event.ende ? (
-              <strong className="text-laerche">{laeuftText}</strong>
-            ) : mitBild ? (
-              wann
-            ) : (
-              zeitText(event)
-            )}
-          </p>
+          {lang ? (
+            <LaeuftHinweis text={lang.text} klein />
+          ) : (
+            <p className="mt-0.5 truncate text-[0.9rem] text-gedaempft">
+              {laeuft && event.ende ? (
+                <strong className="text-laerche">{laeuftText}</strong>
+              ) : mitBild ? (
+                wann
+              ) : (
+                zeitText(event)
+              )}
+            </p>
+          )}
           <p className="flex min-w-0 gap-1 text-[0.9rem] text-gedaempft">
             <span className="min-w-0 truncate">
               {land}
@@ -214,9 +253,7 @@ export function EventKarte({
         <div className="relative h-24 w-full overflow-hidden">
           <Bild event={event} kat={hauptKat} className="h-full w-full" />
           {zeigeTag && (
-            <div className="absolute left-2 top-2">
-              <Kalenderblatt iso={blattIso} klein />
-            </div>
+            <div className="absolute left-2 top-2">{blatt(true)}</div>
           )}
         </div>
         <div className="px-3 pb-3 pt-2">
@@ -224,7 +261,11 @@ export function EventKarte({
             {kat.name}
           </p>
           <h3 className={`${titelKlasse} mt-0.5 line-clamp-3 text-[1.05rem] leading-snug`}>{event.titel}</h3>
-          <p className="mt-1 truncate text-[0.85rem] text-gedaempft">{laeuft ? laeuftText : zeitText(event)}</p>
+          {lang ? (
+            <LaeuftHinweis text={lang.text} klein />
+          ) : (
+            <p className="mt-1 truncate text-[0.85rem] text-gedaempft">{laeuft ? laeuftText : zeitText(event)}</p>
+          )}
           <p className="truncate text-[0.85rem] text-gedaempft">
             {land}
             {event.ortName}
@@ -246,12 +287,10 @@ export function EventKarte({
       <div className="relative h-36 w-full overflow-hidden">
         <Bild event={event} kat={hauptKat} className="h-full w-full" />
         {zeigeTag && (
-          <div className="absolute left-3 top-3">
-            <Kalenderblatt iso={blattIso} />
-          </div>
+          <div className="absolute left-3 top-3">{blatt()}</div>
         )}
-        {laeuft && (
-          <span className="absolute bottom-3 left-3 rounded-full bg-laerche px-3 py-1 text-[0.85rem] font-bold text-white shadow">
+        {laeuft && !lang && (
+          <span className="absolute bottom-3 left-3 rounded-full bg-laerche px-3 py-1 text-[0.85rem] font-bold text-flaeche shadow">
             {laeuftText}
           </span>
         )}
@@ -263,10 +302,16 @@ export function EventKarte({
         </p>
         <h3 className={`${titelKlasse} mt-1 text-[1.3rem] leading-snug`}>{event.titel}</h3>
 
-        <p className="mt-2 flex min-w-0 items-start gap-2 text-gedaempft">
-          <Clock aria-hidden className="mt-0.5 h-5 w-5 shrink-0" />
-          <span className="min-w-0">{wann}</span>
-        </p>
+        {lang ? (
+          <div className="mt-2">
+            <LaeuftHinweis text={lang.text} />
+          </div>
+        ) : (
+          <p className="mt-2 flex min-w-0 items-start gap-2 text-gedaempft">
+            <Clock aria-hidden className="mt-0.5 h-5 w-5 shrink-0" />
+            <span className="min-w-0">{wann}</span>
+          </p>
+        )}
         <p className="mt-1 flex min-w-0 items-center gap-2 text-gedaempft">
           <MapPin aria-hidden className="h-5 w-5 shrink-0" />
           <span className="min-w-0 truncate">

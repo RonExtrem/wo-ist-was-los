@@ -6,7 +6,7 @@ import { ladeEvent, ladeWeitereTermine } from "@/lib/events-server";
 import { beschreibungSauber } from "@/lib/beschreibung";
 import { KategorieBild, kategorieInfo, KATEGORIE_ICON } from "@/components/KategorieBild";
 import { LAENDER } from "@/lib/event-typ";
-import { laeuftGerade, tagText, zeitText } from "@/lib/datum";
+import { laengerLaufend, laeuftGerade, tagText, zeitText } from "@/lib/datum";
 import { DetailAktionen, ZurueckKnopf, DetailBild } from "./DetailAktionen";
 import { FahrzeitZeile, WetterKasten } from "./Unterwegs";
 
@@ -72,6 +72,9 @@ async function EventInhalt({ params }: { params: Promise<{ id: string }> }) {
             <div>
               <p className="text-lg font-semibold">{laeuftGerade(e) ? "Läuft gerade" : tagText(e.beginn)}</p>
               <p className="text-gedaempft">{zeitText(e)}</p>
+              {laeuftGerade(e) && laengerLaufend(e) && (
+                <p className="mt-1 w-fit rounded-lg bg-laerche/15 px-2 py-0.5 font-semibold text-laerche">{laengerLaufend(e)!.text}</p>
+              )}
             </div>
           </div>
           {weitere.length > 0 && (

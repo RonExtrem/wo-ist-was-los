@@ -17,6 +17,18 @@ export interface Neuigkeit {
 
 export const NEUIGKEITEN: Neuigkeit[] = [
   {
+    id: "2026-12-15-laeuft-laenger",
+    datum: "15. Dezember",
+    titel: "Läuft schon länger? Jetzt grün markiert",
+    text: (
+      <>
+        Ausstellungen, Adventmärkte und alles, was über mehrere Tage geht, haben jetzt einen <strong>grünen Rand</strong>. Im Kalenderblatt
+        steht <strong>„LÄUFT bis …“</strong> statt dem Starttag, darunter z. B. <strong>„Läuft seit 5. Nov · noch 18 Tage“</strong> – in der
+        großen Ansicht, bei den Kacheln und in der Liste.
+      </>
+    ),
+  },
+  {
     id: "2026-12-07-neu-seit-heute-nacht",
     datum: "7. Dezember",
     titel: "Neu seit heute Nacht",

@@ -96,6 +96,35 @@ export function laeuftBisText(e: { ende: string; ganztaegig: boolean }, bezugTag
   return `läuft bis ${b.tag}. ${b.monat}${weit ? ` ${jahrFmt.format(ende)}` : ""}`;
 }
 
+/** Ab so vielen Kalendertagen gilt eine Veranstaltung als „läuft länger“ (grüner Rand, Kalenderblatt „läuft bis“). */
+export const LANG_AB_TAGEN = 4;
+
+const tageZwischen = (von: string, bis: string) =>
+  Math.round((Date.parse(`${bis}T12:00:00Z`) - Date.parse(`${von}T12:00:00Z`)) / 86_400_000);
+
+/**
+ * Läuft schon länger (Ausstellung, Adventmarkt, Eislaufplatz): am Bezugstag schon begonnen, noch nicht zu Ende und
+ * insgesamt mindestens {@link LANG_AB_TAGEN} Tage lang. Liefert „Läuft seit 5. Nov. · noch 18 Tage“ fürs Anzeigen.
+ */
+export function laengerLaufend(
+  e: { beginn: string; ende: string | null },
+  bezugTag?: string,
+  jetzt = new Date()
+): { ende: string; text: string } | null {
+  if (!e.ende) return null;
+  const bezug = bezugTag ?? wienTag(jetzt);
+  const von = wienTag(new Date(e.beginn));
+  const bis = wienTag(new Date(e.ende));
+  if (!(von < bezug && bis >= bezug) || tageZwischen(von, bis) + 1 < LANG_AB_TAGEN) return null;
+  const b = kalenderblatt(e.beginn);
+  // Jahr dazu, wenn der Beginn fast ein Jahr zurückliegt („seit 1. Jän. 2026“)
+  const seit = `${b.tag}. ${b.monat}${tageZwischen(von, bezug) > 300 ? ` ${jahrFmt.format(new Date(e.beginn))}` : ""}`;
+  const noch = tageZwischen(bezug, bis);
+  // Bei ganzjährigen Angeboten wäre „noch 380 Tage“ nur verwirrend – dort genügt „läuft bis …“ im Kalenderblatt
+  const rest = noch === 0 ? " · heute letzter Tag" : noch === 1 ? " · noch bis morgen" : noch <= 60 ? ` · noch ${noch} Tage` : "";
+  return { ende: e.ende, text: `Läuft seit ${seit}${rest}` };
+}
+
 type MitZeit = { beginn: string; ende: string | null };
 
 /**
