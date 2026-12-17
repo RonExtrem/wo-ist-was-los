@@ -229,12 +229,11 @@ export function EventKarte({
               )}
             </p>
           )}
-          <p className="flex min-w-0 items-start gap-1 text-[0.9rem] leading-snug text-gedaempft">
-            <span lang="de" className="line-clamp-2 min-w-0 hyphens-auto break-words">
-              {land}
-              {event.ortName}
-            </span>
-            {km(event) && <strong className="shrink-0 font-semibold text-foreground">· {km(event)}</strong>}
+          {/* Entfernung zuerst, der Ort fließt dahinter (zwei Zeilen) – so wird der Ortsname nicht neben der km-Zahl zerstückelt */}
+          <p className="line-clamp-2 min-w-0 break-words text-[0.9rem] leading-snug text-gedaempft">
+            {km(event) && <strong className="font-semibold text-foreground">{km(event)} · </strong>}
+            {land}
+            {event.ortName}
           </p>
           <Warnung event={event} />
         </div>
