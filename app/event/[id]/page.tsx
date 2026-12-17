@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { CalendarDays, CalendarPlus, ChevronDown, MapPin, Ticket, TriangleAlert, Languages } from "lucide-react";
@@ -9,6 +10,13 @@ import { LAENDER } from "@/lib/event-typ";
 import { laengerLaufend, laeuftGerade, tagText, zeitText } from "@/lib/datum";
 import { DetailAktionen, ZurueckKnopf, DetailBild } from "./DetailAktionen";
 import { FahrzeitZeile, WetterKasten } from "./Unterwegs";
+
+// Titel im Browser-Tab, beim Teilen und in der Liste der offenen Apps: der Name der Veranstaltung
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params;
+  const e = await ladeEvent(id);
+  return e ? { title: `${e.titel} – Wo is wos los?` } : {};
+}
 
 export default function EventSeite({ params }: { params: Promise<{ id: string }> }) {
   return (

@@ -88,7 +88,7 @@ export function NeuInDerApp() {
             <button
               type="button"
               onClick={zeigMir}
-              className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-see px-4 text-lg font-bold text-white shadow"
+              className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-see px-4 text-lg font-bold text-auf-see shadow"
             >
               <Sparkles aria-hidden className="h-5 w-5" /> Zeig&apos;s mir
             </button>

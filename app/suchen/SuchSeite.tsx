@@ -8,7 +8,7 @@ import { useApp } from "@/lib/client/app-zustand";
 import { useEvents } from "@/lib/client/use-events";
 import { useStunde } from "@/lib/client/use-stunde";
 import { suchZeitraum, useSuche } from "@/lib/client/suche";
-import { EventListe } from "@/components/EventListe";
+import { EventListe, UMSCHALT_KNOPF } from "@/components/EventListe";
 import { SuchFeld } from "@/components/SuchFeld";
 import { ModusWahl, NeuLeiste, SuchFenster, SuchKarte, datumText, useSuchFensterZustand, useSuchTexte } from "@/components/SuchFenster";
 import { type EventKurz } from "@/lib/event-typ";
@@ -203,7 +203,7 @@ export function SuchSeite() {
                 transition={{ duration: 0.18 }}
                 className="block w-full bg-background pb-2 text-left"
                 aria-haspopup="dialog"
-                aria-label={`Deine Auswahl: ${auswahl.join(", ")}. Antippen zum Ändern`}
+                aria-label={`Deine Auswahl: ${auswahl.join(", ").replace(/\.$/, "")}. Antippen zum Ändern`}
               >
                 <span className="flex items-center gap-2 rounded-2xl bg-see-zart p-2 text-see shadow-sm">
                   <span className="flex min-w-0 flex-1 flex-wrap gap-1">
@@ -213,7 +213,7 @@ export function SuchSeite() {
                       </span>
                     ))}
                   </span>
-                  <span className="flex shrink-0 items-center gap-1 rounded-full bg-see px-2.5 py-1.5 text-[0.85rem] font-bold text-white">
+                  <span className="flex shrink-0 items-center gap-1 rounded-full bg-see px-2.5 py-1.5 text-[0.85rem] font-bold text-auf-see">
                     <Pencil aria-hidden className="h-3.5 w-3.5" /> Ändern
                   </span>
                 </span>
@@ -281,7 +281,7 @@ export function SuchSeite() {
                   : `${events.length} ${events.length === 1 ? "Veranstaltung" : "Veranstaltungen"} gefunden`}
             </p>
             {!einTag && (
-            <div role="group" aria-label="Sortieren" className="flex w-full rounded-full bg-flaeche-2 p-1 ring-1 ring-linie">
+            <div role="group" aria-label="Sortieren" className="flex w-full rounded-full bg-flaeche-2 p-1 ring-1 ring-linie sehrgross:rounded-3xl">
               {(
                 [
                   // „Nächste zuerst“ war missverständlich (zeitlich?) → „Nach Entfernung“ passt zu „Nach Datum“
@@ -294,8 +294,8 @@ export function SuchSeite() {
                   type="button"
                   aria-pressed={sort === id}
                   onClick={() => setze({ sort: id === "naehe" ? null : "datum" })}
-                  className={`flex min-h-11 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[0.9rem] font-semibold transition-colors ${
-                    sort === id ? "bg-see text-white shadow" : "text-gedaempft hover:text-foreground"
+                  className={`${UMSCHALT_KNOPF} ${
+                    sort === id ? "bg-see text-auf-see shadow" : "text-gedaempft hover:text-foreground"
                   }`}
                 >
                   <Icon aria-hidden className="h-5 w-5" /> {text}
@@ -316,7 +316,7 @@ export function SuchSeite() {
           <div className="rounded-3xl bg-flaeche-2 p-6 text-center">
             <p className="font-titel text-xl">Nichts gefunden</p>
             <p className="mt-2 text-gedaempft">Probier einen größeren Umkreis oder einen längeren Zeitraum.</p>
-            <button type="button" onClick={() => f.oeffnen("weit")} className="mt-4 min-h-12 rounded-full bg-see px-5 font-semibold text-white">
+            <button type="button" onClick={() => f.oeffnen("weit")} className="mt-4 min-h-12 rounded-full bg-see px-5 font-semibold text-auf-see">
               Suche ändern
             </button>
           </div>

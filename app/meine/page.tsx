@@ -48,7 +48,7 @@ export default function MeineEvents() {
           </span>
           <p className="font-titel mt-4 text-xl">Noch nichts gemerkt</p>
           <p className="mt-2 text-gedaempft">Tipp bei einer Veranstaltung auf das Herz – dann findest du sie hier wieder.</p>
-          <Link href="/" className="mt-5 flex min-h-12 items-center rounded-full bg-see px-6 font-semibold text-white">
+          <Link href="/" className="mt-5 flex min-h-12 items-center rounded-full bg-see px-6 font-semibold text-auf-see">
             Veranstaltungen ansehen
           </Link>
         </div>

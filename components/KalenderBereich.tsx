@@ -117,7 +117,7 @@ export function KalenderBereich({
                 aria-pressed={rand || !!drin}
                 aria-label={langFmt.format(alsDatum(tag))}
                 className={`h-11 w-11 rounded-full text-[1.05rem] tabular-nums transition-colors disabled:opacity-25 ${
-                  rand ? "bg-see font-bold text-white shadow" : drin ? "font-semibold text-see" : wochenende ? "font-semibold text-abendsonne" : "font-semibold"
+                  rand ? "bg-see font-bold text-auf-see shadow" : drin ? "font-semibold text-see" : wochenende ? "font-semibold text-abendsonne" : "font-semibold"
                 } ${!rand && !aus ? "hover:bg-see-zart" : ""}`}
               >
                 {Number(tag.slice(8))}

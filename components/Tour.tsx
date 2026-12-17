@@ -72,7 +72,8 @@ function TourSchrittAnzeige({ nr, schritte, klein }: { nr: number; schritte: Tou
   useEffect(() => {
     const el = karte.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setKartenHoehe(el.offsetHeight));
+    // scrollHeight = volle Höhe, auch wenn das Fenster gerade niedriger gestellt ist (sonst Hin-und-her-Springen)
+    const ro = new ResizeObserver(() => setKartenHoehe(el.scrollHeight));
     ro.observe(el);
     return () => ro.disconnect();
   });
@@ -129,7 +130,9 @@ function TourSchrittAnzeige({ nr, schritte, klein }: { nr: number; schritte: Tou
           const r0 = el.getBoundingClientRect();
           const h = window.innerHeight;
           const passtDarunter = 80 + r0.height + 2 * RAND + 12 + 290 <= h - ABSTAND;
-          const zielOben = passtDarunter ? 80 : Math.max(ABSTAND, (h - LEISTE - r0.height) / 2);
+          // Passt es nicht: Ziel ganz nach oben, wenn darunter noch Platz fürs (dann niedrigere) Erklärfenster bleibt
+          const knapp = ABSTAND + RAND + r0.height + 12 + 190 <= h - ABSTAND;
+          const zielOben = passtDarunter ? 80 : knapp ? ABSTAND + RAND : Math.max(ABSTAND, (h - LEISTE - r0.height) / 2);
           window.scrollBy({ top: r0.top - zielOben, behavior: "instant" });
         }
       }
@@ -164,15 +167,24 @@ function TourSchrittAnzeige({ nr, schritte, klein }: { nr: number; schritte: Tou
 
   // Erklärfenster: unter dem Ziel, sonst darüber – und immer ganz im Bild
   let kartenStil: React.CSSProperties = { top: 0, bottom: 0 };
+  let kartenMax: number | undefined;
   if (rahmen) {
     const unten = rahmen.top + rahmen.height + 12;
     const oben = rahmen.top - 12 - kartenHoehe;
     const maxTop = fenster.h - kartenHoehe - ABSTAND;
+    const platzUnten = fenster.h - ABSTAND - unten;
+    const platzOben = rahmen.top - 12 - ABSTAND;
     let top: number;
     if (unten <= maxTop) top = unten;
     else if (oben >= ABSTAND) top = oben;
-    else top = fenster.h - (rahmen.top + rahmen.height) > rahmen.top ? maxTop : ABSTAND; // zur Not über das Ziel, aber im Bild
-    kartenStil = { top: Math.max(ABSTAND, Math.min(top, maxTop)) };
+    else if (Math.max(platzUnten, platzOben) >= 190) {
+      // Passt weder ganz darunter noch darüber: auf die größere Seite, dafür niedriger (Text scrollt im Fenster) –
+      // so bleibt das Gezeigte frei statt zugedeckt
+      kartenMax = Math.max(platzUnten, platzOben);
+      top = platzUnten >= platzOben ? unten : ABSTAND;
+      kartenStil = { top };
+    } else top = fenster.h - (rahmen.top + rahmen.height) > rahmen.top ? maxTop : ABSTAND; // zur Not über das Ziel, aber im Bild
+    if (kartenMax === undefined) kartenStil = { top: Math.max(ABSTAND, Math.min(top, maxTop)) };
   }
 
   const sperre = "fixed z-[80] pointer-events-auto touch-none";
@@ -211,6 +223,7 @@ function TourSchrittAnzeige({ nr, schritte, klein }: { nr: number; schritte: Tou
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.25, ease: "easeOut" }}
           ref={karte}
+          style={kartenMax ? { maxHeight: kartenMax } : undefined}
           className="pointer-events-auto max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto overscroll-contain rounded-3xl bg-flaeche px-4 pb-4 pt-3 text-foreground shadow-2xl ring-1 ring-linie"
         >
           <div className="flex items-center gap-3">
@@ -265,7 +278,7 @@ function TourSchrittAnzeige({ nr, schritte, klein }: { nr: number; schritte: Tou
               <button
                 type="button"
                 onClick={weiter}
-                className="flex min-h-12 flex-1 items-center justify-center gap-1 rounded-2xl bg-see text-lg font-bold text-white"
+                className="flex min-h-12 flex-1 items-center justify-center gap-1 rounded-2xl bg-see text-lg font-bold text-auf-see"
               >
                 {nr === 0 && !klein ? "Los geht's" : nr + 1 === TOUR.length ? "Fertig" : "Weiter"}
                 {nr + 1 < TOUR.length && <ChevronRight className="h-5 w-5" />}

@@ -50,7 +50,7 @@ export const FARBE: Record<AbschnittId, string> = {
 function Zahl({ n, an }: { n: number | undefined; an: boolean }) {
   if (n == null) return null;
   return (
-    <span className={`text-[0.85rem] font-bold tabular-nums ${an ? "text-white/85" : n === 0 ? "text-gedaempft/60" : "text-gedaempft"}`}>
+    <span className={`text-[0.85rem] font-bold tabular-nums ${an ? "text-auf-see/85" : n === 0 ? "text-gedaempft/60" : "text-gedaempft"}`}>
       {n.toLocaleString("de-AT")}
     </span>
   );
@@ -63,7 +63,7 @@ function Chip({ an, onClick, children }: { an: boolean; onClick: () => void; chi
       onClick={onClick}
       aria-pressed={an}
       className={`flex min-h-12 items-center gap-2 rounded-full px-4 text-[0.95rem] font-semibold transition-colors ${
-        an ? "bg-see text-white shadow" : "bg-flaeche text-foreground ring-1 ring-linie hover:bg-see-zart"
+        an ? "bg-see text-auf-see shadow" : "bg-flaeche text-foreground ring-1 ring-linie hover:bg-see-zart"
       }`}
     >
       {an && <Check aria-hidden className="-ml-1 h-4 w-4" />}
@@ -297,7 +297,7 @@ export function ModusWahl({ nurAuswahl, setzeModus }: { nurAuswahl: boolean; set
             aria-pressed={an}
             onClick={() => setzeModus(id)}
             className={`flex min-h-11 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2 text-[0.9rem] font-semibold transition-colors ${
-              an ? "bg-see text-white shadow" : "text-gedaempft hover:text-foreground"
+              an ? "bg-see text-auf-see shadow" : "text-gedaempft hover:text-foreground"
             }`}
           >
             <Icon aria-hidden className="h-5 w-5" /> {text}
@@ -362,7 +362,7 @@ export function SuchKarte({
         data-tour={dataTour}
         onClick={oeffnen}
         aria-haspopup="dialog"
-        aria-label={`Deine Suche: ${t.auswahl.join(", ")}. Antippen zum Ändern`}
+        aria-label={`Deine Suche: ${t.auswahl.join(", ").replace(/\.$/, "")}. Antippen zum Ändern`}
         className="flex w-full items-center gap-2 rounded-2xl bg-flaeche/85 py-1.5 pl-3 pr-1.5 text-left shadow-md ring-1 ring-linie backdrop-blur-md transition-transform active:scale-[0.99]"
       >
         <span className="line-clamp-3 min-w-0 flex-1 text-[0.92rem] font-semibold leading-snug">
@@ -381,7 +381,7 @@ export function SuchKarte({
             );
           })}
         </span>
-        <span className="flex shrink-0 items-center gap-1 rounded-full bg-see px-3 py-2 text-[0.88rem] font-bold text-white">
+        <span className="flex shrink-0 items-center gap-1 rounded-full bg-see px-3 py-2 text-[0.88rem] font-bold text-auf-see">
           <Pencil aria-hidden className="h-4 w-4" /> Ändern
         </span>
       </button>
@@ -393,7 +393,7 @@ export function SuchKarte({
       data-tour={dataTour}
       onClick={oeffnen}
       aria-haspopup="dialog"
-      aria-label={`Deine Suche: ${t.auswahl.join(", ")}. Antippen zum Ändern`}
+      aria-label={`Deine Suche: ${t.auswahl.join(", ").replace(/\.$/, "")}. Antippen zum Ändern`}
       className={`block w-full rounded-3xl p-3 text-left ring-1 ring-linie transition-transform active:scale-[0.99] ${
         schwebend ? "bg-flaeche/95 shadow-md backdrop-blur" : "shadow-sm"
       }`}
@@ -403,7 +403,7 @@ export function SuchKarte({
     >
       <span className="mb-2 flex items-center gap-2">
         <span className={`flex-1 font-titel leading-tight ${schwebend ? "text-[1.1rem]" : "text-[1.25rem]"}`}>Deine Suche</span>
-        <span className="flex items-center gap-1 rounded-full bg-see px-3 py-1.5 text-[0.9rem] font-bold text-white">
+        <span className="flex items-center gap-1 rounded-full bg-see px-3 py-1.5 text-[0.9rem] font-bold text-auf-see">
           <Pencil aria-hidden className="h-4 w-4" /> Ändern
         </span>
       </span>
@@ -502,7 +502,7 @@ export function SuchFenster({
         <button
           type="button"
           onClick={f.schliessen}
-          className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-see px-4 text-lg font-bold text-white shadow"
+          className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-see px-4 text-lg font-bold text-auf-see shadow"
         >
           {laedt && <LoaderCircle aria-hidden className="h-5 w-5 animate-spin" />}
           {fussText}
@@ -562,7 +562,7 @@ export function SuchFenster({
                     aria-pressed={ganz}
                     onClick={() => s.ganzesLandUmschalten(id)}
                     className={`flex min-h-14 w-full items-center gap-3 rounded-2xl px-3 text-left ring-1 transition-colors ${
-                      ganz ? "bg-see text-white ring-see" : "bg-flaeche-2 ring-linie"
+                      ganz ? "bg-see text-auf-see ring-see" : "bg-flaeche-2 ring-linie"
                     }`}
                   >
                     <span aria-hidden className="text-xl">{l.flagge}</span>
@@ -598,7 +598,7 @@ export function SuchFenster({
                       aria-pressed={ganz}
                       onClick={() => s.ganzesLandUmschalten(id)}
                       className={`col-span-2 flex min-h-12 items-center gap-2 rounded-xl px-3 text-left font-semibold ring-1 transition-colors ${
-                        ganz ? "bg-see text-white ring-see" : "bg-flaeche ring-linie"
+                        ganz ? "bg-see text-auf-see ring-see" : "bg-flaeche ring-linie"
                       }`}
                     >
                       {ganz && <Check aria-hidden className="h-4 w-4" />}
@@ -614,7 +614,7 @@ export function SuchFenster({
                           aria-pressed={an}
                           onClick={() => s.regionUmschalten(r.id)}
                           className={`flex min-h-12 items-center gap-1.5 rounded-xl px-2.5 text-left ring-1 transition-colors ${
-                            an ? "bg-see text-white ring-see" : "bg-flaeche ring-linie"
+                            an ? "bg-see text-auf-see ring-see" : "bg-flaeche ring-linie"
                           }`}
                         >
                           <span className="min-w-0 flex-1">
@@ -622,7 +622,7 @@ export function SuchFenster({
                               {r.name}
                             </span>
                             {z && (
-                              <span className={`block text-[0.78rem] font-semibold ${an ? "text-white/85" : "text-gedaempft"}`}>
+                              <span className={`block text-[0.78rem] font-semibold ${an ? "text-auf-see/85" : "text-gedaempft"}`}>
                                 {(z[r.id] ?? 0).toLocaleString("de-AT")}
                               </span>
                             )}

@@ -1,7 +1,7 @@
 // Aufräumen nach dem Sammeln: übersehene Doppelte zusammenführen, alte Einträge löschen.
 // Lokal:  node --env-file=.env.local pipeline/aufraeumen.ts [--trocken]
 import { db, dbSchliessen } from "./lib/db.ts";
-import { gleichesEvent, kategorienVereinenSql, ortsWoerter } from "./lib/doppelte.ts";
+import { gleichesEvent, kategorienVereinenSql, ortsWoerter, titelSteckt } from "./lib/doppelte.ts";
 
 /** So lange bleiben vergangene Events (für „Meine Events“, ausgegraut) – danach werden sie gelöscht. */
 const AUFBEWAHREN_TAGE = 60;
@@ -14,20 +14,26 @@ export async function doppelteZusammenfuehren(trocken = false, log: (t: string) 
   const pool = db();
   const { rows } = await pool.query(
     `SELECT a.id ia, b.id ib, a.titel ta, b.titel tb, a.ort_name oa, b.ort_name ob,
-            ST_Distance(a.geo, b.geo) meter, a.erstellt <= b.erstellt a_aelter
+            ST_Distance(a.geo, b.geo) meter, a.erstellt <= b.erstellt a_aelter, a.beginn = b.beginn gleiche_zeit,
+            EXISTS (SELECT 1 FROM event_links la JOIN event_links lb ON lb.quelle_id = la.quelle_id
+                     WHERE la.event_id = a.id AND lb.event_id = b.id) gleiche_quelle
        FROM events a JOIN events b ON a.id < b.id
         AND (b.beginn AT TIME ZONE 'Europe/Vienna')::date = (a.beginn AT TIME ZONE 'Europe/Vienna')::date
         AND ST_DWithin(a.geo, b.geo, 8000)
       WHERE coalesce(a.ende, a.beginn) > now() AND a.status <> 'verschwunden' AND NOT a.von_nutzer
-        AND b.status <> 'verschwunden' AND NOT b.von_nutzer
-        AND NOT EXISTS (SELECT 1 FROM event_links la JOIN event_links lb ON lb.quelle_id = la.quelle_id
-                         WHERE la.event_id = a.id AND lb.event_id = b.id)`
+        AND b.status <> 'verschwunden' AND NOT b.von_nutzer`
   );
   const weg = new Set<string>();
   let n = 0;
   for (const r of rows) {
     if (weg.has(r.ia) || weg.has(r.ib)) continue;
-    if (!gleichesEvent(r.ta, r.tb, Number(r.meter), false, ortsWoerter(r.oa, r.ob))) continue;
+    const orte = ortsWoerter(r.oa, r.ob);
+    if (r.gleiche_quelle) {
+      // Dieselbe Quelle führt meist wirklich verschiedene Events (z. B. zwei Konzerte am selben Abend) –
+      // zusammen nur, wenn exakt gleiche Uhrzeit, höchstens 1 km auseinander und ein Titel ganz im anderen steckt
+      // (Ortsnamen zählen hier mit: „Kinderandacht – Pfarre St. Josef“ ≠ „… – Pfarre St. Stephan“)
+      if (!(r.gleiche_zeit && Number(r.meter) <= 1000 && titelSteckt(r.ta, r.tb))) continue;
+    } else if (!gleichesEvent(r.ta, r.tb, Number(r.meter), false, orte)) continue;
     const [bleibt, geht] = r.a_aelter ? [r.ia, r.ib] : [r.ib, r.ia];
     log(`  Doppelt: „${r.ta}“ = „${r.tb}“ (${Math.round(r.meter)} m)`);
     n++;

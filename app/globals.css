@@ -6,6 +6,9 @@
   --see-tief: #08525a;
   --see-hell: #2bb8bd;
   --see-zart: #ddf1f0;
+  /* Schrift auf See-Türkis-Knöpfen (hell: weiß, dunkel: fast schwarz – heller Knopf braucht dunkle Schrift) */
+  --auf-see: #ffffff;
+  color-scheme: light;
   --kopf: #0b6e78;
   --laerche: #3f6b4e;
   --fels: #6b7a80;
@@ -26,6 +29,8 @@
     --see-tief: #8fe3e4;
     --see-hell: #2bb8bd;
     --see-zart: #123a3f;
+    --auf-see: #062a2e;
+    color-scheme: dark;
     --kopf: #0d4f58;
     --laerche: #86b897;
     --fels: #9aa9ae;
@@ -46,6 +51,8 @@
   --see-tief: #8fe3e4;
   --see-hell: #2bb8bd;
   --see-zart: #123a3f;
+  --auf-see: #062a2e;
+  color-scheme: dark;
   --kopf: #0d4f58;
   --laerche: #86b897;
   --fels: #9aa9ae;
@@ -69,6 +76,7 @@
   --color-see-tief: var(--see-tief);
   --color-see-hell: var(--see-hell);
   --color-see-zart: var(--see-zart);
+  --color-auf-see: var(--auf-see);
   --color-kopf: var(--kopf);
   --color-laerche: var(--laerche);
   --color-fels: var(--fels);
@@ -85,6 +93,15 @@
 html { font-size: 112.5%; }
 html[data-schrift="normal"] { font-size: 100%; }
 html[data-schrift="sehr_gross"] { font-size: 125%; }
+/* Eigene Variante: „sehrgross:…“ wirkt nur bei Schrift „Sehr groß“ */
+@custom-variant sehrgross (html[data-schrift="sehr_gross"] &);
+
+/* Nie breiter als der Bildschirm: sonst vergrößert Chrome am Handy die Seite seitlich,
+   und die feste Leiste unten rutscht halb aus dem Bild (passierte bei „Sehr groß“). */
+html { overflow-x: clip; }
+
+/* Häkchen-Kästchen in App-Farbe (sonst im Dunkelmodus ein grell weißes Quadrat) */
+input[type="checkbox"] { accent-color: var(--see); }
 
 body {
   background: var(--background);

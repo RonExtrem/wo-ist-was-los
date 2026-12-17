@@ -173,7 +173,7 @@ export function GeteilterInhalt() {
                 aria-pressed={an}
                 onClick={() => setze({ kategorie: k.id })}
                 className={`flex min-h-12 items-center gap-2 rounded-full px-4 text-[0.95rem] font-semibold ${
-                  an ? "bg-see text-white shadow" : "bg-flaeche ring-1 ring-linie"
+                  an ? "bg-see text-auf-see shadow" : "bg-flaeche ring-1 ring-linie"
                 }`}
               >
                 <Icon className="h-5 w-5" style={{ color: an ? "white" : k.farbe }} /> {k.name}
@@ -203,7 +203,7 @@ export function GeteilterInhalt() {
       <button
         type="submit"
         disabled={phase === "speichert"}
-        className="flex min-h-16 items-center justify-center gap-3 rounded-2xl bg-see text-lg font-bold text-white shadow-karte disabled:opacity-60"
+        className="flex min-h-16 items-center justify-center gap-3 rounded-2xl bg-see text-lg font-bold text-auf-see shadow-karte disabled:opacity-60"
       >
         {phase === "speichert" ? <LoaderCircle className="h-6 w-6 animate-spin" /> : <Heart className="h-6 w-6" />}
         {phase === "speichert" ? "Wird gespeichert …" : "Speichern & merken"}

@@ -259,18 +259,12 @@ export function SuchFeld({
   };
   useEffect(() => () => erkennung.current?.stop(), []);
 
-  // Sortieren: Titel beginnt mit dem Begriff → ein Wort im Titel beginnt so → Titel enthält ihn → nur Ort/Beschreibung
+  // Sortieren: zuerst alles mit dem Begriff im Titel, danach nur Ort/Beschreibung – innerhalb davon nach Datum
+  // (vorher nach „Titel beginnt mit …“ – dann stand ein Kirchtag im Juni vor einem im März, das verwirrt)
   const liste = useMemo(() => {
     if (!vorschlaege || !genug) return [];
-    const wortAnfang = new RegExp(`(^|[^\\p{L}\\p{N}])${escape(vorschlaege.fuer)}`, "iu");
     const klein = vorschlaege.fuer.toLowerCase();
-    const rang = (e: EventKurz) => {
-      const t = e.titel.toLowerCase();
-      if (t.startsWith(klein)) return 0;
-      if (wortAnfang.test(e.titel)) return 1;
-      if (t.includes(klein)) return 2;
-      return 3;
-    };
+    const rang = (e: EventKurz) => (e.titel.toLowerCase().includes(klein) ? 0 : 1);
     return [...vorschlaege.events].sort((a, b) => rang(a) - rang(b) || a.beginn.localeCompare(b.beginn));
   }, [vorschlaege, genug]);
 
@@ -351,11 +345,11 @@ export function SuchFeld({
               value={text}
               onChange={(ev) => setText(ev.target.value)}
               onFocus={oeffnen}
-              placeholder="z. B. Kirchtag, Advent, Spittal …"
+              placeholder="Kirchtag, Advent …"
               aria-label="Suchbegriff"
               enterKeyHint="search"
               autoComplete="off"
-              className="h-14 min-w-0 flex-1 bg-transparent text-lg outline-none placeholder:text-gedaempft"
+              className="h-14 min-w-0 flex-1 bg-transparent text-lg outline-none focus-visible:outline-none placeholder:text-gedaempft"
             />
             {laedt && genug && <LoaderCircle className="h-5 w-5 shrink-0 animate-spin text-gedaempft" />}
             {kannSprechen && (
@@ -457,7 +451,7 @@ export function SuchFeld({
                   <button
                     type="button"
                     onClick={() => anwenden(sauber)}
-                    className="flex min-h-12 shrink-0 items-center gap-2 rounded-full bg-see px-4 font-semibold text-white"
+                    className="flex min-h-12 shrink-0 items-center gap-2 rounded-full bg-see px-4 font-semibold text-auf-see"
                   >
                     <List className="h-5 w-5" /> Als Liste
                   </button>
@@ -488,7 +482,7 @@ export function SuchFeld({
                     type="button"
                     onClick={() => frageKi(sauber)}
                     className={`flex min-h-14 w-full items-center gap-3 rounded-2xl px-4 text-left font-semibold ring-1 transition-colors ${
-                      istFrage(sauber) ? "bg-see text-white ring-see shadow" : "bg-flaeche text-see ring-linie hover:bg-see-zart"
+                      istFrage(sauber) ? "bg-see text-auf-see ring-see shadow" : "bg-flaeche text-see ring-linie hover:bg-see-zart"
                     }`}
                   >
                     <Sparkles aria-hidden className="h-6 w-6 shrink-0" />
@@ -637,7 +631,7 @@ function KiKarte({
               <button
                 type="button"
                 onClick={alsListe}
-                className="flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-see px-4 font-semibold text-white shadow"
+                className="flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-see px-4 font-semibold text-auf-see shadow"
               >
                 <List className="h-5 w-5" /> {ki.anzahl > 1 ? `Alle ${ki.anzahl >= 150 ? "passenden" : ki.anzahl} als Liste zeigen` : "Als Liste zeigen"}
               </button>

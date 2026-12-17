@@ -118,15 +118,15 @@ export default function Startseite() {
             Umkreis <strong className="text-foreground">{umkreis} km</strong> um <strong className="text-foreground">{startpunkt.name}</strong>
           </p>
           {bereit && (
-            <div data-tour="laender" className="mt-3 grid grid-cols-3 gap-2">
+            <div data-tour="laender" className="mt-3 grid grid-cols-3 gap-2 sehrgross:gap-1.5">
               {(["AT", "SI", "IT"] as const).map((l) => (
                 <Link
                   key={l}
                   href={`/suchen?land=${l}&radius=${weit}&zeit=drei-monate`}
-                  className="flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-2xl bg-flaeche-2 px-1 py-2 text-center text-[0.95rem] font-semibold leading-tight hover:bg-see-zart"
+                  className="flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 rounded-2xl bg-flaeche-2 px-1 py-2 text-center text-[0.95rem] font-semibold leading-tight hover:bg-see-zart sehrgross:px-0.5 sehrgross:text-[0.74rem]"
                 >
                   <span aria-hidden className="text-xl leading-none">{LAENDER[l].flagge}</span>
-                  <span>{LAENDER[l].name}</span>
+                  <span lang="de" className="max-w-full hyphens-auto break-words">{LAENDER[l].name}</span>
                   <span className="min-h-[1.2em] text-[0.85rem] font-normal text-gedaempft">{laender ? (laender[l] ?? 0) : "…"}</span>
                 </Link>
               ))}

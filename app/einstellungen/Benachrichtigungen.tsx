@@ -63,7 +63,7 @@ export function Benachrichtigungen() {
           onClick={umschalten}
           disabled={laeuft || !bereit || status === "unbekannt"}
           className={`flex min-h-16 items-center justify-center gap-3 rounded-2xl px-5 text-lg font-bold transition-colors disabled:opacity-60 ${
-            status === "an" ? "bg-see-zart text-see ring-2 ring-see" : "bg-see text-white shadow-karte"
+            status === "an" ? "bg-see-zart text-see ring-2 ring-see" : "bg-see text-auf-see shadow-karte"
           }`}
         >
           {status === "an" ? <Check className="h-6 w-6" /> : <Bell className="h-6 w-6" />}
@@ -129,7 +129,7 @@ export function Benachrichtigungen() {
                 aria-pressed={e.neuFuerDich === id}
                 onClick={() => setzeEinstellungen({ neuFuerDich: id })}
                 className={`flex min-h-12 items-center gap-2 rounded-full px-4 text-[0.95rem] font-semibold ${
-                  e.neuFuerDich === id ? "bg-see text-white shadow" : "bg-flaeche text-foreground ring-1 ring-linie"
+                  e.neuFuerDich === id ? "bg-see text-auf-see shadow" : "bg-flaeche text-foreground ring-1 ring-linie"
                 }`}
               >
                 {e.neuFuerDich === id && <Check className="h-4 w-4" />}

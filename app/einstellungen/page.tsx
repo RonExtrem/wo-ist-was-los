@@ -30,7 +30,7 @@ function Auswahl({ an, onClick, children }: { an: boolean; onClick: () => void; 
       onClick={onClick}
       aria-pressed={an}
       className={`flex min-h-12 items-center gap-2 rounded-full px-4 text-[0.95rem] font-semibold transition-colors ${
-        an ? "bg-see text-white shadow" : "bg-flaeche-2 text-foreground hover:bg-see-zart"
+        an ? "bg-see text-auf-see shadow" : "bg-flaeche-2 text-foreground hover:bg-see-zart"
       }`}
     >
       {an && <Check className="h-4 w-4" />}
@@ -55,7 +55,7 @@ export default function Einstellungen() {
         <button
           type="button"
           onClick={tourStarten}
-          className="flex min-h-14 w-full items-center gap-3 rounded-2xl bg-see px-4 text-left text-lg font-bold text-white"
+          className="flex min-h-14 w-full items-center gap-3 rounded-2xl bg-see px-4 text-left text-lg font-bold text-auf-see"
         >
           <GraduationCap className="h-6 w-6" /> Tour durch die App starten
         </button>

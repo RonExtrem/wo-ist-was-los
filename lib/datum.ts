@@ -110,7 +110,7 @@ export function laengerLaufend(
   e: { beginn: string; ende: string | null },
   bezugTag?: string,
   jetzt = new Date()
-): { ende: string; text: string } | null {
+): { ende: string; text: string; kurz: string } | null {
   if (!e.ende) return null;
   const bezug = bezugTag ?? wienTag(jetzt);
   const von = wienTag(new Date(e.beginn));
@@ -122,7 +122,9 @@ export function laengerLaufend(
   const noch = tageZwischen(bezug, bis);
   // Bei ganzjährigen Angeboten wäre „noch 380 Tage“ nur verwirrend – dort genügt „läuft bis …“ im Kalenderblatt
   const rest = noch === 0 ? " · heute letzter Tag" : noch === 1 ? " · noch bis morgen" : noch <= 60 ? ` · noch ${noch} Tage` : "";
-  return { ende: e.ende, text: `Läuft seit ${seit}${rest}` };
+  // Kurzform für schmale Kacheln: das Wichtigste – wie lange noch (das „bis“ steht schon im Kalenderblatt)
+  const kurz = rest ? rest.slice(3).replace(/^./, (c) => c.toUpperCase()) : `Läuft seit ${seit}`;
+  return { ende: e.ende, text: `Läuft seit ${seit}${rest}`, kurz };
 }
 
 type MitZeit = { beginn: string; ende: string | null };

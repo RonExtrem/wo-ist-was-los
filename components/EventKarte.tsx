@@ -229,8 +229,8 @@ export function EventKarte({
               )}
             </p>
           )}
-          <p className="flex min-w-0 gap-1 text-[0.9rem] text-gedaempft">
-            <span className="min-w-0 truncate">
+          <p className="flex min-w-0 items-start gap-1 text-[0.9rem] leading-snug text-gedaempft">
+            <span lang="de" className="line-clamp-2 min-w-0 hyphens-auto break-words">
               {land}
               {event.ortName}
             </span>
@@ -262,11 +262,11 @@ export function EventKarte({
           </p>
           <h3 className={`${titelKlasse} mt-0.5 line-clamp-3 text-[1.05rem] leading-snug`}>{event.titel}</h3>
           {lang ? (
-            <LaeuftHinweis text={lang.text} klein />
+            <LaeuftHinweis text={lang.kurz} klein />
           ) : (
             <p className="mt-1 truncate text-[0.85rem] text-gedaempft">{laeuft ? laeuftText : zeitText(event)}</p>
           )}
-          <p className="truncate text-[0.85rem] text-gedaempft">
+          <p lang="de" className="line-clamp-2 hyphens-auto break-words text-[0.85rem] leading-snug text-gedaempft">
             {land}
             {event.ortName}
           </p>
@@ -314,7 +314,7 @@ export function EventKarte({
         )}
         <p className="mt-1 flex min-w-0 items-center gap-2 text-gedaempft">
           <MapPin aria-hidden className="h-5 w-5 shrink-0" />
-          <span className="min-w-0 truncate">
+          <span lang="de" className="line-clamp-2 min-w-0 hyphens-auto break-words leading-snug">
             {land}
             {event.ortName}
           </span>

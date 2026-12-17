@@ -177,7 +177,7 @@ export function ErinnerungsFrage() {
                 type="button"
                 onClick={ja}
                 disabled={laeuft || !tage.length}
-                className="flex min-h-16 items-center justify-center gap-3 rounded-2xl bg-see text-lg font-bold text-white shadow-karte disabled:opacity-60"
+                className="flex min-h-16 items-center justify-center gap-3 rounded-2xl bg-see text-lg font-bold text-auf-see shadow-karte disabled:opacity-60"
               >
                 <BellRing className="h-6 w-6" />
                 {laeuft ? "Einen Moment …" : tage.length ? "Ja, erinnere mich" : "Bitte einen Zeitpunkt wählen"}

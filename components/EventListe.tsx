@@ -14,11 +14,17 @@ export const ANSICHTEN: { id: Ansicht; text: string; Icon: typeof List }[] = [
 /** Wie viele Events die Startseite pro Abschnitt zeigt – kompakte Ansichten zeigen mehr. */
 export const PRO_ABSCHNITT: Record<Ansicht, number> = { gross: 3, kacheln: 4, liste: 6 };
 
+/** Knopf in den runden Umschaltern (Groß/Kacheln/Liste, Entfernung/Datum).
+ *  Bei Schrift „Sehr groß“ steht das Symbol über dem Wort – sonst wird der Umschalter auf schmalen Handys
+ *  breiter als der Bildschirm, und Chrome schiebt dann die Leiste unten halb aus dem Bild. */
+export const UMSCHALT_KNOPF =
+  "flex min-h-11 min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[0.9rem] font-semibold transition-colors sehrgross:flex-col sehrgross:gap-0.5 sehrgross:px-1 sehrgross:py-1.5 sehrgross:rounded-2xl";
+
 /** Umschalter Groß · Kacheln · Liste (wird gemerkt). */
 export function AnsichtWahl({ className = "" }: { className?: string }) {
   const { einstellungen, setzeEinstellungen } = useApp();
   return (
-    <div role="group" aria-label="Ansicht" className={`flex rounded-full bg-flaeche-2 p-1 ring-1 ring-linie ${className}`}>
+    <div role="group" aria-label="Ansicht" className={`flex rounded-full bg-flaeche-2 p-1 ring-1 ring-linie sehrgross:rounded-3xl ${className}`}>
       {ANSICHTEN.map(({ id, text, Icon }) => {
         const an = einstellungen.ansicht === id;
         return (
@@ -27,8 +33,8 @@ export function AnsichtWahl({ className = "" }: { className?: string }) {
             type="button"
             aria-pressed={an}
             onClick={() => setzeEinstellungen({ ansicht: id })}
-            className={`flex min-h-11 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[0.9rem] font-semibold transition-colors ${
-              an ? "bg-see text-white shadow" : "text-gedaempft hover:text-foreground"
+            className={`${UMSCHALT_KNOPF} ${
+              an ? "bg-see text-auf-see shadow" : "text-gedaempft hover:text-foreground"
             }`}
           >
             <Icon aria-hidden className="h-5 w-5" /> {text}

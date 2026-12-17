@@ -137,7 +137,7 @@ export function DetailAktionen({ event: e }: { event: EventDetail }) {
           href={original.url}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex min-h-16 items-center justify-center gap-3 rounded-2xl bg-see px-5 text-lg font-bold text-white shadow-karte transition-transform active:scale-[0.98]"
+          className="flex min-h-16 items-center justify-center gap-3 rounded-2xl bg-see px-5 text-lg font-bold text-auf-see shadow-karte transition-transform active:scale-[0.98]"
         >
           <ExternalLink className="h-6 w-6" />
           <span>
@@ -202,7 +202,7 @@ export function DetailAktionen({ event: e }: { event: EventDetail }) {
                 type="button"
                 onClick={zeitenSpeichern}
                 disabled={!entwurf.length}
-                className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-see text-lg font-bold text-white shadow disabled:opacity-60"
+                className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-see text-lg font-bold text-auf-see shadow disabled:opacity-60"
               >
                 <BellRing aria-hidden className="h-5 w-5" />
                 {entwurf.length ? "Speichern" : "Bitte einen Zeitpunkt wählen"}

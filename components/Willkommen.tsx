@@ -1,9 +1,9 @@
 "use client";
 
 // Begrüßung beim ersten Start: Jedes Handy ist das Profil einer Person (Name, Daheim, Interessen).
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Bell, Check, ChevronLeft, House, LoaderCircle, LocateFixed, MapPin, Search, Smartphone } from "lucide-react";
+import { Bell, BellOff, Check, ChevronLeft, House, LoaderCircle, LocateFixed, MapPin, Search, Smartphone } from "lucide-react";
 import { useApp } from "@/lib/client/app-zustand";
 import { tourStarten } from "@/lib/client/tour";
 import { pushEinschalten, pushStatus, type PushStatus } from "@/lib/client/push";
@@ -37,6 +37,11 @@ function Assistent() {
   const [ort, setOrt] = useState<Ort>({ name: e.wohnortName, lat: e.lat, lng: e.lng });
   const [interessen, setInteressen] = useState<string[]>(e.interessen);
   const vorname = name.trim();
+  // Jeder Schritt beginnt oben – sonst bleibt der Bildlauf vom vorigen Schritt und die Überschrift ist weg
+  const fenster = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    fenster.current?.scrollTo({ top: 0 });
+  }, [schritt, mitCode]);
 
   const fertig = () => {
     // „9500 Villach“ → „Villach“ (Postleitzahl nur zum Finden)
@@ -46,10 +51,10 @@ function Assistent() {
   };
 
   const knopf =
-    "flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-see px-5 text-lg font-bold text-white shadow-karte transition-transform active:scale-[0.99] disabled:opacity-50";
+    "flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-see px-5 text-lg font-bold text-auf-see shadow-karte transition-transform active:scale-[0.99] disabled:opacity-50";
 
   return (
-    <div className="fixed inset-0 z-[70] overflow-y-auto bg-background" role="dialog" aria-modal="true" aria-label="Willkommen">
+    <div ref={fenster} className="fixed inset-0 z-[70] overflow-y-auto bg-background" role="dialog" aria-modal="true" aria-label="Willkommen">
       {/* sanfter Weißensee-Himmel oben */}
       <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-56 bg-gradient-to-b from-see/25 to-transparent" />
       <div className="relative mx-auto flex min-h-full w-full max-w-xl flex-col px-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] pt-[calc(env(safe-area-inset-top)+1rem)]">
@@ -188,7 +193,7 @@ function Assistent() {
                 <div className="mt-6 rounded-2xl bg-see-zart p-4">
                   <p className="text-lg font-bold text-see">Unser Tipp: die kurze Tour</p>
                   <p className="mt-1 text-[1rem]">
-                    In etwa 2 Minuten zeigt dir die App Schritt für Schritt alles, was sie kann – ein paar Mal tippst du selbst. Du findest die
+                    In wenigen Minuten zeigt dir die App Schritt für Schritt alles, was sie kann – ein paar Mal tippst du selbst. Du findest die
                     Tour später auch in den Einstellungen.
                   </p>
                 </div>
@@ -285,10 +290,10 @@ function OrtWahl({ gewaehlt }: { gewaehlt: (o: Ort) => void }) {
         <input
           value={text}
           onChange={(ev) => setText(ev.target.value)}
-          placeholder="Oder Ort / Postleitzahl eintippen"
+          placeholder="Ort oder Postleitzahl"
           aria-label="Ort oder Postleitzahl"
           enterKeyHint="search"
-          className="h-14 min-w-0 flex-1 bg-transparent text-lg outline-none placeholder:text-gedaempft"
+          className="h-14 min-w-0 flex-1 bg-transparent text-lg outline-none focus-visible:outline-none placeholder:text-gedaempft"
         />
         {laedt && <LoaderCircle className="h-5 w-5 animate-spin text-gedaempft" />}
       </label>
@@ -320,10 +325,11 @@ function OrtWahl({ gewaehlt }: { gewaehlt: (o: Ort) => void }) {
   );
 }
 
-/** Erinnerungen aufs Handy erlauben – nur zeigen, wenn es geht und noch aus ist. */
+/** Erinnerungen aufs Handy erlauben – nur zeigen, wenn es geht. Klappt es nicht, sagt die App warum. */
 function PushKnopf({ api }: { api: (pfad: string, init?: RequestInit) => Promise<Response> }) {
   const [status, setStatus] = useState<PushStatus>("unbekannt");
   const [laeuft, setLaeuft] = useState(false);
+  const [versucht, setVersucht] = useState(false);
   useEffect(() => {
     pushStatus().then(setStatus).catch(() => setStatus("nicht-moeglich"));
   }, []);
@@ -333,23 +339,44 @@ function PushKnopf({ api }: { api: (pfad: string, init?: RequestInit) => Promise
         <Check className="h-5 w-5" /> Erinnerungen sind eingeschaltet.
       </p>
     );
+  if (status === "blockiert")
+    return (
+      <p role="status" className="mt-6 flex gap-3 rounded-2xl bg-abendsonne-zart px-4 py-3 leading-snug text-abendsonne">
+        <BellOff aria-hidden className="mt-0.5 h-6 w-6 shrink-0" />
+        <span>
+          Benachrichtigungen sind am Handy für diese App gesperrt. Erlauben kannst du sie in den Handy-Einstellungen → Apps → „Wo is wos
+          los?“ → Benachrichtigungen. Merken geht trotzdem.
+        </span>
+      </p>
+    );
   if (status !== "aus") return null;
   return (
-    <button
-      type="button"
-      disabled={laeuft}
-      onClick={async () => {
-        setLaeuft(true);
-        try {
-          setStatus(await pushEinschalten(api));
-        } finally {
-          setLaeuft(false);
-        }
-      }}
-      className="mt-6 flex min-h-14 w-full items-center gap-3 rounded-2xl bg-flaeche px-4 text-left text-lg font-semibold shadow-karte ring-1 ring-linie"
-    >
-      {laeuft ? <LoaderCircle className="h-6 w-6 animate-spin text-see" /> : <Bell className="h-6 w-6 text-see" />}
-      Erinnerungen aufs Handy erlauben
-    </button>
+    <>
+      <button
+        type="button"
+        disabled={laeuft}
+        onClick={async () => {
+          setLaeuft(true);
+          try {
+            setStatus(await pushEinschalten(api));
+          } catch {
+            setStatus("aus");
+          } finally {
+            setLaeuft(false);
+            setVersucht(true);
+          }
+        }}
+        className="mt-6 flex min-h-14 w-full items-center gap-3 rounded-2xl bg-flaeche px-4 text-left text-lg font-semibold shadow-karte ring-1 ring-linie"
+      >
+        {laeuft ? <LoaderCircle className="h-6 w-6 animate-spin text-see" /> : <Bell className="h-6 w-6 text-see" />}
+        Erinnerungen aufs Handy erlauben
+      </button>
+      {versucht && !laeuft && (
+        <p role="status" className="mt-2 rounded-2xl bg-flaeche-2 px-4 py-3 leading-snug text-gedaempft">
+          Das Handy hat die Erlaubnis nicht gegeben. Kein Problem – du kannst es später unter Einstellungen → Benachrichtigungen nochmal
+          probieren.
+        </p>
+      )}
+    </>
   );
 }

@@ -249,12 +249,13 @@ function KartenInhalt() {
     !fehler && !laedt && events && anzahl > 0 ? (
       <button
         type="button"
+        data-tour="karte-zahl"
         onClick={() => waehle((events ?? []).map((e) => e.id), undefined, true)}
         className="pointer-events-auto inline-flex min-h-11 items-center gap-2 rounded-full bg-flaeche/90 px-4 text-[0.95rem] font-semibold shadow-md ring-1 ring-linie backdrop-blur hover:bg-see-zart"
       >
         <List className="h-5 w-5 shrink-0 text-see" />
         {`${anzahl >= MAX_KARTE ? `Über ${MAX_KARTE}` : anzahl} ${anzahl === 1 ? "Veranstaltung" : "Veranstaltungen"}`}
-        <span className="rounded-full bg-see px-2.5 py-0.5 text-[0.85rem] text-white">Liste</span>
+        <span className="rounded-full bg-see px-2.5 py-0.5 text-[0.85rem] text-auf-see">Liste</span>
       </button>
     ) : (
       <p className="inline-flex min-h-11 items-center gap-2 rounded-full bg-flaeche/90 px-3 py-1.5 text-[0.9rem] font-semibold shadow-md ring-1 ring-linie backdrop-blur">

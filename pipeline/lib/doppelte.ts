@@ -43,6 +43,19 @@ export function titelAehnlichkeit(a: string, b: string, ohne?: Set<string>): num
   return (2 * gemeinsam) / (A.size + B.size);
 }
 
+/**
+ * Steckt der kürzere Titel ganz im längeren (mind. 3 Wörter; mit „ohne“ zählen diese Ortsnamen nicht mit)?
+ * Für Doppelte aus derselben Quelle: „60-Jahr-Feier der Volkstanzgruppe Villach“ = „… & 52. Villacher Trachtenball“.
+ */
+export function titelSteckt(a: string, b: string, ohne?: Set<string>): boolean {
+  const A = ohneOrt(woerter(a), ohne);
+  const B = ohneOrt(woerter(b), ohne);
+  const [k, g] = A.size <= B.size ? [A, B] : [B, A];
+  if (k.size < 3) return false;
+  for (const w of k) if (!g.has(w)) return false;
+  return true;
+}
+
 /** Buchstaben-Dreier-Ähnlichkeit ohne Leerzeichen – erkennt „Weltcup-Finale“ = „Weltcupfinale“. */
 export function zeichenAehnlichkeit(a: string, b: string, ohne?: Set<string>): number {
   const dreier = (t: string) => {

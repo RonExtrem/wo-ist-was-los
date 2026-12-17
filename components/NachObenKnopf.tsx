@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowUp } from "lucide-react";
 
-/** Kleiner Pfeil nach längerem Scrollen – ein Tipp und man ist wieder oben. (Auf „Suchen“ läuft „Deine Auswahl“ oben mit, dort ändert man die Filter.) */
+/** „Nach oben“ nach längerem Scrollen – ein Tipp und man ist wieder oben. (Auf „Suchen“ läuft „Deine Auswahl“ oben mit, dort ändert man die Filter.) */
 export function NachObenKnopf() {
   const pfad = usePathname();
   const [sichtbar, setSichtbar] = useState(false);
@@ -20,19 +20,23 @@ export function NachObenKnopf() {
   return (
     <AnimatePresence>
       {sichtbar && (
-        <motion.button
+        // Mittig statt rechts: rechts sitzen in jeder Karte die Herzen, die würde der Knopf sonst verdecken
+        <motion.div
           key="nach-oben"
-          type="button"
-          initial={{ opacity: 0, y: 16, scale: 0.9 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: 16, scale: 0.9 }}
-          onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-          aria-label="Nach oben"
-          className="fixed right-4 z-40 flex h-12 w-12 items-center justify-center rounded-full bg-see text-white shadow-karte ring-2 ring-white/70"
-          style={{ bottom: "calc(env(safe-area-inset-bottom) + 5.25rem)" }}
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: 16 }}
+          className="pointer-events-none fixed inset-x-0 z-40 flex justify-center"
+          style={{ bottom: "calc(env(safe-area-inset-bottom) + 5.5rem)" }}
         >
-          <ArrowUp aria-hidden className="h-6 w-6" />
-        </motion.button>
+          <button
+            type="button"
+            onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+            className="pointer-events-auto flex min-h-11 items-center gap-1.5 rounded-full bg-see px-4 text-[0.95rem] font-bold text-auf-see shadow-karte ring-2 ring-white/70"
+          >
+            <ArrowUp aria-hidden className="h-5 w-5" /> Nach oben
+          </button>
+        </motion.div>
       )}
     </AnimatePresence>
   );

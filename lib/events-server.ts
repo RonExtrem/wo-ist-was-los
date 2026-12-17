@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { sql } from "./db";
 import type { EventDetail, EventFilter, EventKurz } from "./event-typ";
 import { regionenAufloesen, regionId } from "./regionen";
@@ -190,7 +191,10 @@ export async function zaehleRegionen(
   return zahlen;
 }
 
-export async function ladeEvent(id: string): Promise<EventDetail | null> {
+/** Ein Event – pro Seitenaufruf nur einmal aus der Datenbank (Seite und Seitentitel teilen sich das Ergebnis) */
+export const ladeEvent = cache(ladeEventRoh);
+
+async function ladeEventRoh(id: string): Promise<EventDetail | null> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
   const db = sql();
   const rows = (await db.query(

@@ -21,7 +21,7 @@ export const TOUR: TourSchritt[] = [
     titel: "Willkommen zur Tour 👋",
     text: (
       <>
-        In <strong>2 Minuten</strong> zeige ich dir alles. Ein paar Mal tippst du selbst. Mit dem <strong>X</strong> hörst du jederzeit auf.
+        In <strong>wenigen Minuten</strong> zeige ich dir alles. Ein paar Mal tippst du selbst. Mit dem <strong>X</strong> hörst du jederzeit auf.
       </>
     ),
   },
@@ -98,9 +98,8 @@ export const TOUR: TourSchritt[] = [
     titel: "Deine Suche",
     text: (
       <>
-        Hier steht, was gerade gewählt ist: <strong>Wo</strong>, <strong>wie weit</strong>, <strong>wann</strong> und <strong>was</strong>.
-        Antippen öffnet unten ein Fenster, dort änderst du alles an einem Ort – auch ein ganzes Bundesland oder nur Schlager. Der große
-        Knopf unten zeigt, wie viele Veranstaltungen passen. Beim Runterscrollen läuft deine Auswahl oben mit.
+        <strong>Wo</strong>, <strong>wie weit</strong>, <strong>wann</strong> und <strong>was</strong> – auf einen Blick. Antippen öffnet ein
+        Fenster: Dort änderst du alles, auch ein ganzes Bundesland oder nur Schlager.
       </>
     ),
   },
@@ -120,12 +119,12 @@ export const TOUR: TourSchritt[] = [
   },
   {
     seite: "/karte",
-    titel: "Die Zahlen im Kreis",
+    ziel: '[data-tour="karte-zahl"]',
+    titel: "Liste und Zahlen im Kreis",
     text: (
       <>
-        Viele Veranstaltungen nah beieinander werden zu einem <strong>Kreis mit Zahl</strong>. Antippen zeigt sie als Liste, „Auf der Karte
-        zeigen“ zoomt hin. Oben auf <strong>„… Veranstaltungen · Liste“</strong> tippen zeigt alle im Umkreis, die nächstgelegenen zuerst. Die
-        Zurück-Taste schließt die Liste.
+        Hier tippen zeigt alle als <strong>Liste</strong>, die nächstgelegenen zuerst. Auf der Karte gilt: <strong>Kreis mit Zahl</strong> =
+        mehrere Veranstaltungen nah beieinander – antippen zeigt sie.
       </>
     ),
   },

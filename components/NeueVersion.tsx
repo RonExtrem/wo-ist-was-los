@@ -85,7 +85,7 @@ export function NeueVersion() {
           className="fixed inset-x-0 top-0 z-[70] px-3 pt-[calc(env(safe-area-inset-top)+0.5rem)]"
         >
           {/* Zwei Zeilen: Text + X oben, großer Knopf darunter (nebeneinander wurde der Text Wort für Wort umgebrochen) */}
-          <div className="mx-auto max-w-xl rounded-3xl bg-see p-3 pl-4 text-white shadow-karte">
+          <div className="mx-auto max-w-xl rounded-3xl bg-see p-3 pl-4 text-auf-see shadow-karte">
             <div className="flex items-center gap-3">
               <RefreshCw aria-hidden className={`h-6 w-6 shrink-0 ${laedt ? "animate-spin" : ""}`} />
               <p className="min-w-0 flex-1 text-[1.05rem] font-semibold leading-snug">Es gibt eine neue Version der App.</p>

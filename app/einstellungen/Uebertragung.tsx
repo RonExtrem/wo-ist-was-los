@@ -67,7 +67,7 @@ export function Uebertragung({ nurEingeben = false }: { nurEingeben?: boolean } 
             type="button"
             onClick={uebernehmen}
             disabled={laeuft || eingabe.trim().length < 6}
-            className="min-h-12 rounded-xl bg-see px-4 font-bold text-white disabled:opacity-50"
+            className="min-h-12 rounded-xl bg-see px-4 font-bold text-auf-see disabled:opacity-50"
           >
             Übernehmen
           </button>

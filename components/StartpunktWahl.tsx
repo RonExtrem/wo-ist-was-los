@@ -59,7 +59,7 @@ export function StartpunktWahl({
       aktiv
         ? hell
           ? "bg-white text-[#08525a] shadow"
-          : "bg-see text-white shadow"
+          : "bg-see text-auf-see shadow"
         : hell
           ? "bg-white/20 text-white backdrop-blur-sm hover:bg-white/30"
           : "bg-flaeche-2 text-foreground hover:bg-see-zart"
@@ -198,8 +198,8 @@ export function OrtSuche({
                 ref={eingabe}
                 value={text}
                 onChange={(e) => setText(e.target.value)}
-                placeholder="Ort oder Postleitzahl, z. B. 9500"
-                className="h-14 flex-1 bg-transparent text-lg outline-none placeholder:text-gedaempft"
+                placeholder="Ort oder Postleitzahl"
+                className="h-14 min-w-0 flex-1 bg-transparent text-lg outline-none focus-visible:outline-none placeholder:text-gedaempft"
                 enterKeyHint="search"
               />
               {laedt && <LoaderCircle className="h-5 w-5 animate-spin text-gedaempft" />}
