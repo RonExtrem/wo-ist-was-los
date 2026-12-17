@@ -154,10 +154,14 @@ export function FreigabeHilfe() {
       Oben rechts auf <strong>⋮</strong> (drei Punkte) → <strong>„Einstellungen“</strong>.
     </>,
     <>
-      <strong>„Website-Einstellungen“</strong> → <strong>„Benachrichtigungen“</strong>.
+      <strong>„Website-Einstellungen“</strong> → <strong>„Alle Websites“</strong>.
     </>,
     <>
-      <strong>„{host}“</strong> antippen und auf <strong>„Zulassen“</strong> stellen.
+      <strong>„{host}“</strong> antippen, dann noch einmal die Zeile <strong>„https://{host}“</strong>.
+    </>,
+    <>
+      <strong>„Benachrichtigungen“</strong> antippen und den Schalter <strong>„Benachrichtigungen zulassen“</strong>{" "}
+      einschalten.
     </>,
     <>Zurück in diese App – den Rest erledigt sie selbst.</>,
   ];
