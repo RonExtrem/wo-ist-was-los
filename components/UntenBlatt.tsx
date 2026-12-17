@@ -22,6 +22,7 @@ export function UntenBlatt({
   children,
   fuss,
   inhaltRef,
+  ebene = "z-50",
 }: {
   offen: boolean;
   titel: string;
@@ -31,6 +32,8 @@ export function UntenBlatt({
   fuss?: ReactNode;
   /** Zugriff auf den scrollbaren Inhalt (z. B. um einen Abschnitt darin sichtbar zu machen) */
   inhaltRef?: Ref<HTMLDivElement>;
+  /** Ebene (z-Index-Klasse) – höher, wenn es über einem anderen Fenster (z. B. Willkommen) aufgehen muss */
+  ebene?: string;
 }) {
   const imBrowser = useImBrowser();
   // Immer die aktuelle Schließen-Funktion (die Seiten übergeben sie neu bei jedem Zeichnen)
@@ -63,7 +66,7 @@ export function UntenBlatt({
     <AnimatePresence>
       {offen && (
         <motion.div
-          className="fixed inset-0 z-50 flex items-end justify-center"
+          className={`fixed inset-0 ${ebene} flex items-end justify-center`}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}

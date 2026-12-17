@@ -4,7 +4,8 @@ import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { BellRing, ChevronDown, Heart, HeartOff, X } from "lucide-react";
 import { useApp } from "@/lib/client/app-zustand";
-import { pushEinschalten, pushMoeglich, pushStatus } from "@/lib/client/push";
+import { pushMoeglich } from "@/lib/client/push";
+import { pushSicherstellen } from "@/lib/client/freigabe";
 import { STANDARD_TAGE, tageText } from "@/lib/erinnerung-zeiten";
 import { ErinnerungsZeitWahl } from "@/components/ErinnerungsZeitWahl";
 import { useZurueckSchliesst } from "@/lib/client/zurueck-taste";
@@ -14,7 +15,6 @@ export function ErinnerungsFrage() {
   const { frageFuer, schliesseFrage, setzeErinnerung, setzeEinstellungen, zeigeHinweis, api, merken, favoriten } = useApp();
   const [nichtMehrFragen, setNichtMehrFragen] = useState(false);
   const [laeuft, setLaeuft] = useState(false);
-  const [blockiert, setBlockiert] = useState(false);
   // Wann erinnern? Standard: Vortag + am Tag – auf Wunsch eigene Zeitpunkte (Michi: „1 Woche vorher, 3 Tage vorher …“)
   const [tage, setTage] = useState<number[]>(STANDARD_TAGE);
   const [zeitenOffen, setZeitenOffen] = useState(false);
@@ -24,7 +24,6 @@ export function ErinnerungsFrage() {
 
   const fertig = () => {
     setNichtMehrFragen(false);
-    setBlockiert(false);
     setTage(STANDARD_TAGE);
     setZeitenOffen(false);
     setWiderrufen(false);
@@ -34,19 +33,16 @@ export function ErinnerungsFrage() {
   const ja = async () => {
     if (!frageFuer || !tage.length) return;
     setLaeuft(true);
-    // Benachrichtigungen noch nicht an (Erlaubnis fehlt oder das Abo wurde ausgeschaltet)? Dann jetzt einschalten
-    let pushAn = false;
-    if (pushMoeglich()) {
-      pushAn = (await pushStatus().catch(() => "aus" as const)) === "an";
-      if (!pushAn) {
-        const s = await pushEinschalten(api).catch(() => "aus" as const);
-        if (s === "blockiert") {
-          setLaeuft(false);
-          setBlockiert(true);
-          return;
-        }
-        pushAn = s === "an";
-      }
+    // Benachrichtigungen noch nicht an? Jetzt einschalten – sind sie gesperrt, öffnet sich die Hilfe „So erlaubst du sie“
+    // (die Erinnerung wird trotzdem gespeichert und kommt, sobald sie erlaubt sind)
+    const s = pushMoeglich() ? await pushSicherstellen(api, "erinnerung") : "nicht-moeglich";
+    const pushAn = s === "an";
+    if (s === "blockiert") {
+      setLaeuft(false);
+      setzeErinnerung(frageFuer, true, tage);
+      if (nichtMehrFragen) setzeEinstellungen({ erinnerungFragen: false, neueOhneErinnerung: false });
+      fertig();
+      return;
     }
     setLaeuft(false);
     setzeErinnerung(frageFuer, true, tage);
@@ -165,12 +161,6 @@ export function ErinnerungsFrage() {
               <div className="mt-3">
                 <ErinnerungsZeitWahl gewaehlt={tage} aendern={setTage} />
               </div>
-            )}
-            {blockiert && (
-              <p className="mt-3 rounded-2xl bg-abendsonne-zart p-3 font-semibold text-abendsonne">
-                Benachrichtigungen sind am Handy für diese App gesperrt. Erlauben kannst du sie in den Handy-Einstellungen → Apps → „Wo is wos
-                los?“ → Benachrichtigungen.
-              </p>
             )}
             <div className="mt-5 flex flex-col gap-3">
               <button

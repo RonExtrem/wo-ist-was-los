@@ -6,6 +6,7 @@ import { AppZustandProvider } from "@/lib/client/app-zustand";
 import { LeisteUnten } from "@/components/LeisteUnten";
 import { NachObenKnopf } from "@/components/NachObenKnopf";
 import { ErinnerungsFrage } from "@/components/ErinnerungsFrage";
+import { FreigabeHilfe } from "@/components/FreigabeHilfe";
 import { Willkommen } from "@/components/Willkommen";
 import { Tour } from "@/components/Tour";
 import { HinweisLeiste } from "@/components/HinweisLeiste";
@@ -52,6 +53,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <NeueVersion />
             <NeuInDerApp />
             <Willkommen />
+            <FreigabeHilfe />
             <Tour />
           </Suspense>
         </AppZustandProvider>

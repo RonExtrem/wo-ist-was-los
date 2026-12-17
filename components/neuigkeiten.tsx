@@ -27,6 +27,30 @@ export const NEUIGKEITEN: Neuigkeit[] = [
         großen Ansicht, bei den Kacheln und in der Liste.
       </>
     ),
+    tour: [
+      {
+        seite: "/",
+        ziel: "[data-laeuft]",
+        titel: "Grüner Rand = läuft schon länger",
+        text: (
+          <>
+            Das geht über mehrere Tage – du musst also nicht am ersten Tag hin. Im Kalenderblatt steht dann <strong>„LÄUFT bis …“</strong>, also
+            der letzte Tag.
+          </>
+        ),
+      },
+      {
+        seite: "/",
+        ziel: '[data-laeuft] [data-tour="laeuft-hinweis"]',
+        titel: "Wie lange noch?",
+        text: (
+          <>
+            Hier steht, <strong>seit wann</strong> es läuft und wie viele <strong>Tage noch</strong> bleiben – in der großen Ansicht, bei den
+            Kacheln und in der Liste.
+          </>
+        ),
+      },
+    ],
   },
   {
     id: "2026-12-07-neu-seit-heute-nacht",

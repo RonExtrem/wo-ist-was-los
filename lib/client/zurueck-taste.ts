@@ -15,6 +15,27 @@ let neuesteAdresse: string | null = null;
 /** Läuft gerade ein Schritt zurück, den wir selbst ausgelöst haben (Fenster per X geschlossen)? */
 let eigenerSchritt = 0;
 
+/**
+ * fn erst ausführen, wenn kein selbst ausgelöster Schritt zurück mehr unterwegs ist – z. B. „Fenster zu, dann Tour starten“
+ * oder „Frage zu, dann Hilfe auf“. Sonst nimmt der Schritt zurück des alten Fensters den Seitenwechsel bzw. den
+ * Verlaufs-Eintrag des neuen Fensters wieder weg.
+ */
+export function wennVerlaufRuhig(fn: () => void) {
+  // Kurz warten: Ein gerade geschlossenes Fenster löst seinen Schritt zurück erst beim nächsten Zeichnen aus
+  setTimeout(() => {
+    if (eigenerSchritt === 0) return fn();
+    let erledigt = false;
+    const los = () => {
+      if (erledigt) return;
+      erledigt = true;
+      window.removeEventListener("popstate", los);
+      setTimeout(fn, 30);
+    };
+    window.addEventListener("popstate", los);
+    setTimeout(los, 800); // zur Sicherheit, falls der Schritt nie ankommt
+  }, 50);
+}
+
 /** Adresse ersetzen (z. B. Filter) – ohne neuen Verlaufs-Eintrag und ohne die Fenster-Marke zu verlieren */
 export function adresseErsetzen(url: string) {
   const marke = window.history.state?.wiwlFenster as string | undefined;

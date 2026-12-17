@@ -7,6 +7,7 @@ import { Bell, BellOff, Check, ChevronLeft, House, LoaderCircle, LocateFixed, Ma
 import { useApp } from "@/lib/client/app-zustand";
 import { tourStarten } from "@/lib/client/tour";
 import { pushEinschalten, pushStatus, type PushStatus } from "@/lib/client/push";
+import { freigabeHilfeZeigen, PUSH_GEAENDERT } from "@/lib/client/freigabe";
 import { ThemenWahl } from "@/components/ThemenWahl";
 import { Uebertragung } from "@/app/einstellungen/Uebertragung";
 
@@ -331,7 +332,10 @@ function PushKnopf({ api }: { api: (pfad: string, init?: RequestInit) => Promise
   const [laeuft, setLaeuft] = useState(false);
   const [versucht, setVersucht] = useState(false);
   useEffect(() => {
-    pushStatus().then(setStatus).catch(() => setStatus("nicht-moeglich"));
+    const nachsehen = () => void pushStatus().then(setStatus).catch(() => setStatus("nicht-moeglich"));
+    nachsehen();
+    window.addEventListener(PUSH_GEAENDERT, nachsehen);
+    return () => window.removeEventListener(PUSH_GEAENDERT, nachsehen);
   }, []);
   if (status === "an")
     return (
@@ -341,13 +345,19 @@ function PushKnopf({ api }: { api: (pfad: string, init?: RequestInit) => Promise
     );
   if (status === "blockiert")
     return (
-      <p role="status" className="mt-6 flex gap-3 rounded-2xl bg-abendsonne-zart px-4 py-3 leading-snug text-abendsonne">
-        <BellOff aria-hidden className="mt-0.5 h-6 w-6 shrink-0" />
-        <span>
-          Benachrichtigungen sind am Handy für diese App gesperrt. Erlauben kannst du sie in den Handy-Einstellungen → Apps → „Wo is wos
-          los?“ → Benachrichtigungen. Merken geht trotzdem.
-        </span>
-      </p>
+      <div role="status" className="mt-6 flex flex-col gap-3 rounded-2xl bg-abendsonne-zart px-4 py-3 leading-snug text-abendsonne">
+        <p className="flex gap-3">
+          <BellOff aria-hidden className="mt-0.5 h-6 w-6 shrink-0" />
+          <span>Benachrichtigungen sind am Handy für diese App gesperrt. Merken geht trotzdem.</span>
+        </p>
+        <button
+          type="button"
+          onClick={() => freigabeHilfeZeigen()}
+          className="min-h-12 rounded-xl bg-flaeche px-4 font-semibold text-see ring-1 ring-linie"
+        >
+          So erlaubst du sie
+        </button>
+      </div>
     );
   if (status !== "aus") return null;
   return (

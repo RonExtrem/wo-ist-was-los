@@ -4,6 +4,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { STANDARD_INTERESSEN } from "@/lib/kategorien";
 import { pushAboErneuern, pushMoeglich } from "./push";
+import { pushSicherstellen } from "./freigabe";
 import { STANDARD_TAGE, istStandard } from "@/lib/erinnerung-zeiten";
 
 export interface Einstellungen {
@@ -280,6 +281,13 @@ export function AppZustandProvider({ children }: { children: ReactNode }) {
         setFrageFuer(eventId);
       } else if (erinnern && pushMoeglich() && Notification.permission === "granted") {
         zeigeHinweis("Gemerkt ♥ Erinnerung kommt am Vortag um ca. 18 Uhr und am Tag um ca. 8 Uhr.");
+      } else if (erinnern && pushMoeglich()) {
+        // Erinnern ist eingestellt, aber Benachrichtigungen sind noch nicht erlaubt: gleich fragen –
+        // sind sie gesperrt, geht die Hilfe „So erlaubst du sie“ auf
+        zeigeHinweis("Gemerkt ♥ Für die Erinnerung braucht die App noch deine Erlaubnis.");
+        void pushSicherstellen(api, "erinnerung").then((s) => {
+          if (s === "an") zeigeHinweis("Gemerkt ♥ Erinnerung kommt am Vortag um ca. 18 Uhr und am Tag um ca. 8 Uhr.");
+        });
       } else {
         zeigeHinweis("Gemerkt ♥ Du findest es unter „Meine“.");
       }

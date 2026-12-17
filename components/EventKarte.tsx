@@ -61,6 +61,7 @@ function LaeuftBlatt({ ende, klein }: { ende: string; klein?: boolean }) {
 function LaeuftHinweis({ text, klein }: { text: string; klein?: boolean }) {
   return (
     <p
+      data-tour="laeuft-hinweis"
       className={`mt-1 flex w-fit max-w-full items-start gap-1.5 rounded-lg bg-laerche/15 px-2 py-0.5 font-semibold leading-snug text-laerche ${
         klein ? "text-[0.82rem]" : "text-[0.9rem]"
       }`}
@@ -187,6 +188,7 @@ export function EventKarte({
       <div className={`relative ${linkKlasse.includes("h-full") && !mehrere ? "h-full" : ""}`}>
         <Link
           href={`/event/${event.id}`}
+          data-laeuft={lang ? "" : undefined}
           className={`group block overflow-hidden bg-flaeche shadow-karte transition-transform active:scale-[0.99] ${
             mehrere ? "ring-2 ring-abendsonne" : lang ? "ring-2 ring-laerche" : "ring-1 ring-linie"
           } ${linkKlasse}`}

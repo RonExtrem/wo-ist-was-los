@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { Sparkles } from "lucide-react";
 import { useApp } from "@/lib/client/app-zustand";
 import { neuigkeitsTourStarten, tourSchritt } from "@/lib/client/tour";
+import { wennVerlaufRuhig } from "@/lib/client/zurueck-taste";
 import { UntenBlatt } from "./UntenBlatt";
 import { NEUIGKEITEN, type Neuigkeit } from "./neuigkeiten";
 
@@ -70,11 +71,13 @@ export function NeuInDerApp() {
     setListe(null);
     setAlle(false);
   };
-  const tourVon = liste?.find((n) => n.tour?.length);
-  const zeigMir = () => {
-    if (!tourVon) return;
+  // Großer Knopf unten: die Tour der neuesten Neuigkeit (sofern sie eine hat)
+  const tourVon = liste?.[0]?.tour?.length ? liste[0] : undefined;
+  const zeigMir = (id: string) => {
     schliessen();
-    neuigkeitsTourStarten(tourVon.id);
+    // Erst starten, wenn das Fenster ganz zu ist – sonst macht sein Schritt zurück den Seitenwechsel der Tour
+    // wieder rückgängig (so hing „Zeig's mir“ abgedunkelt fest)
+    wennVerlaufRuhig(() => neuigkeitsTourStarten(id));
   };
 
   return (
@@ -87,7 +90,7 @@ export function NeuInDerApp() {
           {tourVon && (
             <button
               type="button"
-              onClick={zeigMir}
+              onClick={() => zeigMir(tourVon.id)}
               className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-see px-4 text-lg font-bold text-auf-see shadow"
             >
               <Sparkles aria-hidden className="h-5 w-5" /> Zeig&apos;s mir
@@ -108,6 +111,16 @@ export function NeuInDerApp() {
               <Sparkles aria-hidden className="h-5 w-5 shrink-0 text-abendsonne" /> {n.titel}
             </h3>
             <p className="mt-1.5 text-[1rem] leading-snug">{n.text}</p>
+            {/* Ältere Neuigkeiten mit eigener Tour: eigener kleiner Knopf (der große unten gehört zur neuesten) */}
+            {n.tour?.length && n !== tourVon ? (
+              <button
+                type="button"
+                onClick={() => zeigMir(n.id)}
+                className="mt-3 flex min-h-11 items-center gap-2 rounded-full bg-flaeche px-4 font-semibold text-see ring-1 ring-linie"
+              >
+                <Sparkles aria-hidden className="h-4 w-4" /> Zeig&apos;s mir
+              </button>
+            ) : null}
           </li>
         ))}
       </ul>

@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
 import { ArrowLeft, BellOff, BellRing, CalendarPlus, ExternalLink, Route, Share2, Check, Clock, MapPinned } from "lucide-react";
 import Link from "next/link";
-import { pushEinschalten, pushMoeglich, pushStatus } from "@/lib/client/push";
+import { pushMoeglich } from "@/lib/client/push";
+import { pushSicherstellen } from "@/lib/client/freigabe";
 import type { EventDetail } from "@/lib/event-typ";
 import { useApp } from "@/lib/client/app-zustand";
 import { HerzKnopf } from "@/components/HerzKnopf";
@@ -87,14 +88,16 @@ export function DetailAktionen({ event: e }: { event: EventDetail }) {
       zeigeHinweis("Erinnerung ist aus – bleibt aber gemerkt.");
       return;
     }
-    if (pushMoeglich() && (await pushStatus().catch(() => "aus" as const)) !== "an") {
-      const s = await pushEinschalten(api).catch(() => "aus" as const);
+    if (pushMoeglich()) {
+      const s = await pushSicherstellen(api, "erinnerung");
+      if (s === "blockiert") {
+        // Gesperrt: Erinnerung trotzdem einstellen – die Hilfe zeigt, wie man erlaubt, dann kommt sie auch
+        if (!einstellungen.erinnern) setzeEinstellungen({ erinnern: true });
+        setzeErinnerung(e.id, true, tage);
+        return;
+      }
       if (s !== "an") {
-        zeigeHinweis(
-          s === "blockiert"
-            ? "Benachrichtigungen sind am Handy gesperrt – bitte in den Handy-Einstellungen erlauben."
-            : "Benachrichtigungen konnten nicht eingeschaltet werden – bitte gleich nochmal probieren."
-        );
+        zeigeHinweis("Benachrichtigungen sind noch aus – ohne sie kann keine Erinnerung kommen. Bitte nochmal probieren.");
         return;
       }
     }

@@ -160,9 +160,20 @@ svg {
 }
 
 
-/* Tour: Mitmach-Ziel pulsiert sanft */
-@keyframes tour-puls {
-  0%, 100% { outline: 3px solid color-mix(in oklab, var(--see) 70%, transparent); outline-offset: 2px; }
-  50% { outline: 3px solid transparent; outline-offset: 10px; }
+/* Tour: das Gezeigte bekommt einen kräftigen orangen Rahmen mit Leuchten (Michi: „damit die Augen gleich wissen, wo“).
+   Der riesige Schatten dunkelt den Rest ab. Ein zweiter Ring pulsiert sanft nach außen – bei Mitmach-Schritten kräftiger. */
+.tour-rahmen {
+  box-shadow:
+    0 0 0 4px var(--abendsonne),
+    0 0 18px 6px color-mix(in oklab, var(--abendsonne) 55%, transparent),
+    0 0 0 200vmax rgba(4, 18, 22, 0.72);
+  animation: tour-puls 1.8s ease-out infinite;
 }
-.tour-puls { animation: tour-puls 1.6s ease-out infinite; }
+@keyframes tour-puls {
+  0% { outline: 3px solid color-mix(in oklab, var(--abendsonne) 85%, transparent); outline-offset: 4px; }
+  100% { outline: 3px solid transparent; outline-offset: 16px; }
+}
+.tour-puls { animation-duration: 1.1s; }
+@media (prefers-reduced-motion: reduce) {
+  .tour-rahmen { animation: none; }
+}

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Bell, BellOff, Check, Send } from "lucide-react";
 import { useApp } from "@/lib/client/app-zustand";
 import { pushAusschalten, pushEinschalten, pushStatus, type PushStatus } from "@/lib/client/push";
+import { freigabeHilfeZeigen, PUSH_GEAENDERT } from "@/lib/client/freigabe";
 
 export function Schalter({ an, onClick, titel, text }: { an: boolean; onClick: () => void; titel: string; text: string }) {
   return (
@@ -38,14 +39,27 @@ export function Benachrichtigungen() {
     setTestMeldung(d?.ok ? "Geschickt – die Nachricht sollte gleich erscheinen." : (d?.fehler ?? "Hat nicht geklappt."));
   };
 
+  // Beim Öffnen, nach dem Erlauben über die Hilfe und beim Zurückkommen aus den Handy-Einstellungen neu nachsehen
   useEffect(() => {
-    pushStatus().then(setStatus).catch(() => setStatus("nicht-moeglich"));
+    const nachsehen = () => void pushStatus().then(setStatus).catch(() => setStatus("nicht-moeglich"));
+    nachsehen();
+    const sichtbar = () => document.visibilityState === "visible" && nachsehen();
+    window.addEventListener(PUSH_GEAENDERT, nachsehen);
+    document.addEventListener("visibilitychange", sichtbar);
+    return () => {
+      window.removeEventListener(PUSH_GEAENDERT, nachsehen);
+      document.removeEventListener("visibilitychange", sichtbar);
+    };
   }, []);
 
   const umschalten = async () => {
+    // Gesperrt: Fragen bringt nichts (das Handy antwortet sofort „nein“) – gleich zeigen, wie man es erlaubt
+    if (status === "blockiert") return freigabeHilfeZeigen();
     setLaeuft(true);
     try {
-      setStatus(status === "an" ? await pushAusschalten(api) : await pushEinschalten(api));
+      const neu = status === "an" ? await pushAusschalten(api) : await pushEinschalten(api);
+      setStatus(neu);
+      if (neu === "blockiert") freigabeHilfeZeigen();
     } finally {
       setLaeuft(false);
     }
@@ -83,7 +97,7 @@ export function Benachrichtigungen() {
       )}
       {status === "blockiert" && (
         <p className="rounded-2xl bg-abendsonne-zart p-4 font-semibold text-abendsonne">
-          Benachrichtigungen sind am Handy gesperrt. Erlauben kannst du sie in den Handy-Einstellungen → Apps → „Wo is wos los?“ → Benachrichtigungen.
+          Benachrichtigungen sind am Handy gesperrt. Tipp auf den Knopf oben – die App zeigt dir, wie du sie erlaubst.
         </p>
       )}
 

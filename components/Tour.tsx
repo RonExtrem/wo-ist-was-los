@@ -98,7 +98,12 @@ function TourSchrittAnzeige({ nr, schritte, klein }: { nr: number; schritte: Tou
 
   // Auf die richtige Seite wechseln (außer bei Mitmach-Schritten – dort wechselt man selbst)
   useEffect(() => {
-    if (!richtigeSeite && !(s.tippen && pfad === s.tippen.weiterBei)) router.push(s.seite);
+    if (richtigeSeite || (s.tippen && pfad === s.tippen.weiterBei)) return;
+    router.push(s.seite);
+    // Sicherheitsnetz: Wurde der Wechsel verschluckt (z. B. weil gleichzeitig ein Fenster per Verlauf zuging), nochmal –
+    // sonst bliebe nur der abgedunkelte Bildschirm ohne Erklärfenster
+    const t = setInterval(() => router.replace(s.seite), 2500);
+    return () => clearInterval(t);
   }, [richtigeSeite, s, pfad, router]);
 
   // Mitmach-Schritt geschafft: man ist auf der Zielseite gelandet
@@ -194,8 +199,8 @@ function TourSchrittAnzeige({ nr, schritte, klein }: { nr: number; schritte: Tou
       {rahmen ? (
         <div
           aria-hidden
-          className={`pointer-events-none fixed z-[80] rounded-2xl ring-[3px] ring-see ${s.tippen ? "tour-puls" : ""}`}
-          style={{ ...rahmen, boxShadow: "0 0 0 200vmax rgba(4,18,22,0.72)" }}
+          className={`tour-rahmen pointer-events-none fixed z-[80] rounded-2xl ${s.tippen ? "tour-puls" : ""}`}
+          style={rahmen}
         />
       ) : (
         <div aria-hidden className="pointer-events-none fixed inset-0 z-[80] bg-[rgba(4,18,22,0.72)]" />
