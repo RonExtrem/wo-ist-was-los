@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Fertige Kartenbibliothek, nicht unser Code
+    "public/maplibre/**",
   ]),
 ]);
 

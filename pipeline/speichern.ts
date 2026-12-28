@@ -21,7 +21,7 @@ export function leereStatistik(): SpeicherStatistik {
 }
 
 async function ortErmitteln(e: RohEvent): Promise<{ lat: number; lng: number; region: string | null } | null> {
-  if (e.lat != null && e.lng != null) return { lat: e.lat, lng: e.lng, region: e.region ?? null };
+  if (e.lat != null && e.lng != null) return { lat: e.lat, lng: e.lng, region: e.region ?? (e.land === "SI" ? "Slowenien" : null) };
   const landName = { AT: "Österreich", SI: "Slowenien", IT: "Italien" }[e.land];
   // Erst genau (Adresse), dann Ortsname, zuletzt nur der Ort (letzter Teil, z. B. „Stadtpfarrkirche, Hermagor“ → „Hermagor“)
   const nurOrt = e.ortName.split(",").pop()?.trim();
@@ -35,7 +35,8 @@ async function ortErmitteln(e: RohEvent): Promise<{ lat: number; lng: number; re
     const ort = await ortSuchen(anfrage);
     if (!ort) continue;
     if (e.erlaubteRegionen && !(ort.region && e.erlaubteRegionen.includes(ort.region))) continue;
-    return { lat: ort.lat, lng: ort.lng, region: e.region ?? ort.region };
+    // Nominatim liefert für Slowenien keine Region → allgemeine Angabe statt leer
+    return { lat: ort.lat, lng: ort.lng, region: e.region ?? ort.region ?? (e.land === "SI" ? "Slowenien" : null) };
   }
   return null;
 }
